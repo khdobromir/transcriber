@@ -81,8 +81,18 @@ int main(int argc, char** argv) {
             const int part = std::stoi(prefix.parent_path().filename());
             event(kind, "start", part);
             if (!test::getenv("FAIL_ENGINE").empty()) return 17;
-            CHECK(value(args, "--language") == "ru" && has(args, "--no-gpu"));
-            CHECK(!has(args, "--no-timestamps"));
+            const auto language = value(args, "--language");
+            auto expected = test::getenv("EXPECTED_LANGUAGE");
+            if (expected.empty()) expected = "ru";
+            CHECK(language == expected && has(args, "--no-gpu"));
+            CHECK(!has(args, "--no-timestamps") && !has(args, "--translate"));
+            if (language == "auto") {
+                const auto variable = "DETECTED_LANGUAGE_" + std::to_string(part);
+                const auto guess = test::getenv(variable.c_str());
+                const auto confidence = test::getenv("DETECTION_CONFIDENCE");
+                if (!guess.empty())
+                    std::cerr << "whisper_full_with_state: auto-detected language: " << guess << " (p = " << (confidence.empty() ? "0.995" : confidence) << ")\n";
+            }
             const auto audio = read(value(args, "--file"));
             CHECK(audio.starts_with("RIFF") && contains(audio.substr(0, 100), "WAVEfmt "));
             const auto fmt = audio.find("fmt ") + 8;

@@ -68,6 +68,22 @@ workers finish first. [Export tests](../../tests/test_export_bounds.cpp) cover
 Whisper's 20 ms quantization, clipping a crossing segment with warning and
 rejecting wholly external timestamps. Progress/ETA are observations, not a commit.
 
+CLI and GUI share the language codes and validation for the pinned whisper.cpp
+revision. The CLI passes the selected code to each worker. In `auto` mode the
+engine detects the language at the beginning of each chunk, after VAD when enabled,
+and uses it for the rest of that chunk. This lets a speech-bearing chunk supply a
+guess even when another chunk is silent. A separate recording-wide or sampled
+probe would require an extra engine/model load and one chosen language for every
+chunk. The native path adds an encoder pass per chunk in auto mode.
+
+For completed automatic runs, the pipeline reports a recording-level language
+when all chunks with transcript text report the same supported code with Whisper
+probability of at least 0.8. Empty chunks do not vote. With no usable decision,
+the manifest uses JSON `null`. The probability is read from the pinned engine's
+diagnostic stream. Missing or unrecognized diagnostics leave detection unknown.
+This represents the engine's best guess for each chunk and can miss language
+changes within a chunk.
+
 ## Task, cancellation and completion
 
 ```mermaid

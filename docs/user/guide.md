@@ -16,8 +16,19 @@ Russian system and English otherwise; explicit selection is saved. Switching is
 immediate and preserves the current task, inputs, downloads and results. Native
 OS dialogs may use the system language.
 
-The recognition language is Russian. `--prompt`/the terms field supplies
-context to the model; it does not guarantee correct terminology.
+In current builds, use **Recognition language** on **Transcription** or
+`--language CODE` in the CLI. The picker searches codes and both English and
+Russian names. Select **Auto-detect** or pass `--language auto` to detect the
+language locally. The default is Russian (`ru`), and the GUI remembers the
+selection independently of its interface language. Recognition transcribes
+the original speech. The v0.5.0 packages use Russian recognition.
+
+Automatic detection uses the start of each chunk's audio after VAD when enabled.
+It chooses one language per chunk with the same model loaded for transcription.
+Short, quiet, noisy or mixed-language recordings can yield uncertain results.
+Choose a known language manually for a recording with one language. For speech
+that switches languages within one chunk, split the recording by language if
+you need separate transcripts. The terms prompt supplies context to the model.
 
 The presets map to quantized models: `small` → `small-q5_1`, `medium` →
 `medium-q5_0`, `turbo` → `large-v3-turbo-q5_0`. The GUI defaults to medium unless
@@ -31,6 +42,11 @@ An arbitrary GGML file cannot be imported as a known preset. Advanced GUI/CLI
 also accept a custom model path; the preset manager's hash guarantee does not
 extend to arbitrary custom paths. VAD is enabled by default and needs its own
 model; disable it explicitly if unavailable.
+
+The presets are multilingual. One model serves the languages it supports.
+English-only custom models require the explicit setting `en`; use a
+multilingual model for auto-detection. The `yue` code requires a model with a
+Cantonese token, such as `turbo`. Run `transcribe --list-languages` for engine codes.
 
 Downloads can reuse valid partial files through HTTP Range. An installed corrupt
 model is preserved; the explicit backup-and-recover action copies it before
@@ -59,6 +75,11 @@ History scans the selected output roots in the background. Selecting an older
 result does not change the current task; **Show current task result / Показать результат текущей задачи**
 returns to it. Removed results appear unavailable. History also understands older
 `source.txt` results; it does not duplicate the transcript in settings.
+For a saved result with a source in `result.json`, **Transcribe again…** fills the form
+with its source, requested language, model, threads, chunks, workers and VAD.
+Review the form before starting a new run. Add any necessary prompt or cookies
+in the advanced controls. Older manifests without a language fall back to Russian.
+See the [CLI reference](cli.md) for the recorded language fields.
 Keyboard shortcuts: Ctrl+O opens input, Ctrl+Enter starts, Ctrl+Q closes, F5
 refreshes history. Native export opening needs an associated OS application.
 

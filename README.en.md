@@ -4,7 +4,7 @@
 
 <p align="center"><a href="README.md">Русский</a> · <strong>English</strong></p>
 
-Transcribe recognizes Russian speech in audio, video and lectures locally on your **CPU**, on Linux and Windows.
+Transcribe recognizes speech in multiple languages from audio and video locally on your **CPU**, on Linux and Windows.
 The desktop GUI and independent CLI save text and subtitles as **TXT, SRT and VTT**.
 
 [Download](#download-and-requirements) · [GUI quick start](#gui-quick-start) · [CLI](#cli-quick-start)
@@ -67,6 +67,8 @@ That guide also covers running an AppImage without FUSE. Source and build-input 
    Each run has its own directory with `transcripts/transcript.txt`, `.srt`, `.vtt`, `logs/` and `result.json`.
 
 A fresh GUI defaults to `medium`; switch to `small` for the first test.
+In a current build, choose a **Recognition language** on **Transcription** or select
+**Auto-detect**. The v0.5.0 packages use Russian for recognition.
 Preview text and 100% progress alone do not confirm that all exports are saved.
 [Detailed quick start](docs/user/quick-start.md) · [User guide](docs/user/guide.md).
 
@@ -96,11 +98,19 @@ Replace the input path with your recording. A new run directory under `results/`
 The CLI reports stages and file locations; recognized text is saved to TXT.
 [All CLI options](docs/user/cli.md) · [Recorded version and help output](docs/assets/cli-session.txt).
 
+Current builds support language selection and list the available codes.
+
+```sh
+transcribe --language en video.mp4
+transcribe --language auto lecture.wav
+transcribe --list-languages
+```
+
 ## Features
 
 - **Sources:** local audio/video and one URL supported by yt-dlp.
 - **Models:** `small`, `medium`, `turbo`; SHA-256 verified download/import, Silero VAD.
-- **Recognition:** live partial text, progress, approximate ETA, cancellation; CPU threads, chunks and workers.
+- **Recognition:** manual or automatic language selection, live partial text, progress, approximate ETA, cancellation and CPU parallelism controls.
 - **Export:** TXT, SRT, VTT and a separate result directory for each run.
 - **GUI:** history, Russian and English languages, preserved reading position; Material You / Material 3,
   light/dark themes, wallpaper or image palettes and reduced motion.
@@ -121,8 +131,10 @@ Models, settings, history and results are stored separately from the replaceable
 
 ## FAQ
 
-**Which languages are recognized?** Russian. The GUI can switch between Russian and English;
-this does not change recognition. CLI console help remains Russian.
+**Which languages are recognized?** Current builds offer 100 whisper.cpp language
+codes and automatic detection. Available codes depend on the model. Recognition
+defaults to Russian and produces text in the spoken language. The GUI interface
+language is a separate setting. CLI help is in Russian.
 
 **Is an internet connection required?** For model and URL downloads. Prepared models and a local recording
 allow offline use; import the recognition model and VAD before an offline first run.

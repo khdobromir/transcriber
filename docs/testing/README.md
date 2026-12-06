@@ -78,12 +78,14 @@ out/build/linux-cli-debug/smoke_real --binary out/build/linux-cli-debug/transcri
 ```
 
 The parent of the new evidence directory must exist. The five-second English
-sample runs with recognition language `ru`: this tests processes/exports, not
-Russian accuracy. The harness does not download or install prerequisites.
+sample uses `--language en`. The harness verifies a transcript keyword and the
+export bounds. It uses installed prerequisites.
 `scripts/ci-real-smoke.sh` is the explicit pinned-source/network bootstrap for
 this separate check. Installed GUI real smoke uses
 [russian-speech.json](../../tests/fixtures/russian-speech.json), the public
 30–60 second interval, its license and small-model/input hashes.
+For a local run against speech in another language, set
+`TRANSCRIBE_REAL_LANGUAGE` to the corresponding code and use a matching sample.
 
 Run `python tests/check_ytdlp_plugins.py /absolute/path/to/yt-dlp` explicitly to
 check plugin isolation offline: an owned marker must load in the positive control

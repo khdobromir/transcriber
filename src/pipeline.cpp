@@ -30,7 +30,11 @@
 namespace fs = std::filesystem;
 namespace transcribe {
 namespace {
-void metadata(const ResultPaths& paths, const std::string& details, const Options& options, std::string_view status, int code) {
+// Pinned whisper-cli reports probability only in its diagnostic stream.
+constexpr std::string_view detection_prefix = "whisper_full_with_state: auto-detected language: ";
+
+void metadata(const ResultPaths& paths, const std::string& details, const Options& options, std::string_view status, int code,
+              std::string_view detected = {}) {
     const auto& result = paths.root;
     // Failure metadata must remain publishable after cancellation has been accepted.
     const std::function<void()> checkpoint = status == "failed" || status == "interrupted" ? std::function<void()>{[] {}} : std::function<void()>{check_cancelled};
@@ -39,7 +43,9 @@ void metadata(const ResultPaths& paths, const std::string& details, const Option
     out << details << "Статус: " << status << "\nКод: " << code << '\n';
     out.close();
     replace_file(result / ".source.tmp", result / "source.txt", checkpoint);
-    nlohmann::json manifest{{"version", 1}, {"status", status}, {"code", code}, {"source", options.input}, {"model", options.model}, {"language", "ru"}, {"threads", options.threads}, {"chunks", options.chunks}, {"jobs", options.jobs}, {"vad", options.vad}, {"title", path_utf8(result.filename())}, {"created_unix_ms", paths.created}, {"transcripts", {{"txt", "transcripts/transcript.txt"}, {"srt", "transcripts/transcript.srt"}, {"vtt", "transcripts/transcript.vtt"}}}};
+    const bool automatic = options.language == "auto";
+    const auto detected_value = detected.empty() ? nlohmann::json(nullptr) : nlohmann::json(detected);
+    nlohmann::json manifest{{"version", 1}, {"status", status}, {"code", code}, {"source", options.input}, {"model", options.model}, {"language", automatic ? detected_value : nlohmann::json(options.language)}, {"requested_language", options.language}, {"language_auto", automatic}, {"detected_language", detected_value}, {"threads", options.threads}, {"chunks", options.chunks}, {"jobs", options.jobs}, {"vad", options.vad}, {"title", path_utf8(result.filename())}, {"created_unix_ms", paths.created}, {"transcripts", {{"txt", "transcripts/transcript.txt"}, {"srt", "transcripts/transcript.srt"}, {"vtt", "transcripts/transcript.vtt"}}}};
     std::ofstream json(result / ".result.tmp", std::ios::binary);
     json.exceptions(std::ios::badbit | std::ios::failbit);
     json << manifest.dump(2, ' ', false, nlohmann::json::error_handler_t::replace) << '\n';
@@ -47,23 +53,43 @@ void metadata(const ResultPaths& paths, const std::string& details, const Option
     replace_file(result / ".result.tmp", result / "result.json", checkpoint);
 }
 
-void recognize(const std::vector<transcribe::Chunk>& chunks, const Options& o,
-               const transcribe::Inputs& files, const transcribe::ResultPaths& paths, const EventSink& sink) {
+std::string detected_language(std::string_view line) {
+    constexpr std::string_view separator = " (p = ";
+    if (!line.ends_with(')')) return {};
+    line.remove_suffix(1);
+    const auto split = line.find(separator);
+    if (split == std::string_view::npos) return {};
+    const auto code = line.substr(0, split);
+    const auto value = line.substr(split + separator.size());
+    double probability{};
+    const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), probability);
+    // Conservative reporting threshold; independent of what Whisper transcribes.
+    if (error == std::errc{} && end == value.data() + value.size() && probability >= 0.8 && probability <= 1.0 &&
+        recognition_language_id(code) >= 0) return std::string(code);
+    return {};
+}
+
+std::string recognize(const std::vector<transcribe::Chunk>& chunks, const Options& o,
+                      const transcribe::Inputs& files, const transcribe::ResultPaths& paths, const EventSink& sink) {
+    const bool automatic = o.language == "auto";
     struct Part {
         std::ofstream file;
-        std::string pending;
+        std::string pending, detected;
         int progress = 0;
-        bool complete = false;
+        bool complete = false, has_text = false;
         transcribe::Lines text, errors;
-        explicit Part(const fs::path& path)
+        explicit Part(const fs::path& path, bool automatic)
             : file(path), text([this](std::string_view line) {
                   const auto value = transcribe::segment_text(line);
                   if (value.empty()) return;
+                  has_text = true;
                   file << value << '\n';
                   file.flush();
                   pending += value + '\n';
               }),
-              errors([this](std::string_view line) {
+              errors([this, automatic](std::string_view line) {
+                  if (automatic && line.starts_with(detection_prefix))
+                      detected = detected_language(line.substr(detection_prefix.size()));
                   const auto pos = line.find("progress = ");
                   if (pos == std::string_view::npos) return;
                   auto value = line.substr(pos + 11);
@@ -79,7 +105,7 @@ void recognize(const std::vector<transcribe::Chunk>& chunks, const Options& o,
     std::vector<std::unique_ptr<Part>> parts;
     parts.reserve(chunks.size());
     std::vector<std::unique_ptr<transcribe::Process>> processes(chunks.size());
-    for (const auto& chunk : chunks) parts.push_back(std::make_unique<Part>(chunk.prefix.parent_path() / "transcript.partial.txt"));
+    for (const auto& chunk : chunks) parts.push_back(std::make_unique<Part>(chunk.prefix.parent_path() / "transcript.partial.txt", automatic));
     size_t next = 0, current = 0, finished = 0, active = 0;
     transcribe::Eta eta(transcribe::Eta::Clock::now());
     auto last = transcribe::Eta::Clock::time_point::min();
@@ -100,7 +126,7 @@ void recognize(const std::vector<transcribe::Chunk>& chunks, const Options& o,
                 const size_t index = next;
                 const auto& chunk = chunks[index];
                 std::vector<std::string> args{
-                    path_utf8(files.engine), "--model", path_utf8(files.model), "--file", path_utf8(chunk.wav), "--language", "ru",
+                    path_utf8(files.engine), "--model", path_utf8(files.model), "--file", path_utf8(chunk.wav), "--language", o.language,
                     "--threads", std::to_string(o.threads), "--no-gpu", "--output-txt", "--output-srt", "--output-vtt",
                     "--output-file", path_utf8(chunk.prefix), "--print-progress"};
                 if (o.vad) args.insert(args.end(), {"--vad", "--vad-model", path_utf8(files.vad_model)});
@@ -151,6 +177,15 @@ void recognize(const std::vector<transcribe::Chunk>& chunks, const Options& o,
         }
         std::rethrow_exception(error);
     }
+    std::string detected;
+    if (automatic) {
+        for (const auto& part : parts) {
+            if (!part->has_text) continue;
+            if (part->detected.empty() || (!detected.empty() && detected != part->detected)) return {};
+            detected = part->detected;
+        }
+    }
+    return detected;
 }
 
 } // namespace
@@ -167,8 +202,9 @@ RunResult Pipeline::run(Options o, const ToolPaths& tools) {
         o.model = files.model_selection;
         const auto parent = o.output.empty() ? transcribe::default_output() : fs::absolute(o.output);
         paths = transcribe::ResultPaths::create(parent, url ? "video" : path_utf8(input.stem()));
-        details = "Источник: " + o.input + "\nМодель: " + path_utf8(model) + "\nЯзык: ru\nПотоки: " + std::to_string(o.threads) +
+        details = "Источник: " + o.input + "\nМодель: " + path_utf8(model) + "\nЯзык: " + o.language + "\nПотоки: " + std::to_string(o.threads) +
                   "\nЧасти: " + std::to_string(o.chunks) + "\nРаботники: " + std::to_string(o.jobs) + "\nVAD: " + (o.vad ? "on\n" : "off\n");
+        if (!url) o.input = path_utf8(input);
         metadata(paths, details, o, "processing", 0);
         std::unique_ptr<transcribe::MediaCache> cache;
         std::optional<transcribe::MediaCache::Entry> cached;
@@ -260,7 +296,7 @@ RunResult Pipeline::run(Options o, const ToolPaths& tools) {
         metadata(paths, details, o, "processing", 0);
         sink_(Event{.type = EventType::stage, .stage = "recognize", .message = std::to_string(o.jobs) + " работников, по " + std::to_string(o.threads) + " поток(а)", .result = paths.root});
         const auto start = std::chrono::steady_clock::now();
-        recognize(chunks, o, files, paths, sink_);
+        const auto detected = recognize(chunks, o, files, paths, sink_);
         sink_(Event{.type = EventType::stage, .stage = "merge", .result = paths.root});
         transcribe::merge_exports(chunks, paths.transcripts(), paths.staging(), [&](const Message& message) {
             sink_(transcribe::localized_event(Event{.type = EventType::warning, .stage = "merge", .result = paths.root}, message));
@@ -269,7 +305,7 @@ RunResult Pipeline::run(Options o, const ToolPaths& tools) {
         const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
         sink_(Event{.type = EventType::finalizing, .message = std::to_string(seconds / 60.0), .result = paths.root});
         transcribe::check_cancelled();
-        metadata(paths, details, o, "completed", 0);
+        metadata(paths, details, o, "completed", 0, detected);
         transcribe::commit_completion();
         // Cleanup is irreversible. Once success is committed, it must not turn
         // into an interrupted/failed run that falsely promises preserved audio.

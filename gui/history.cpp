@@ -1,4 +1,5 @@
 #include "history.hpp"
+#include "recognition_language.hpp"
 #include "files.hpp"
 #include <QDateTime>
 #include <QDir>
@@ -50,6 +51,11 @@ QString HistoryModel::statusFor(const QString& directory) const {
         if (row.directory == historyPath(directory)) return row.status;
     return "unknown";
 }
+QVariantMap HistoryModel::retryDraftFor(const QString& directory) const {
+    for (const auto& row : rows_)
+        if (row.directory == directory) return row.retryDraft;
+    return {};
+}
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): scan roots first, restore known result directories second.
 QVector<HistoryRow> HistoryModel::scan(const QStringList& roots, const QStringList& known, const QVariantMap& timestamps,
                                        const std::shared_ptr<std::atomic<bool>>& cancel) {
@@ -90,6 +96,15 @@ QVector<HistoryRow> HistoryModel::scan(const QStringList& roots, const QStringLi
                     row.model = json.value("model").toString();
                     const auto created = json.value("created_unix_ms").toInteger(-1);
                     if (created >= 0) row.created = created;
+                    const auto source = json.value("source").toString();
+                    if (!source.isEmpty()) {
+                        auto language = json.value("requested_language").toString(json.value("language").toString());
+                        if (!transcribe::valid_recognition_language(language.toStdString()))
+                            language = QString::fromLatin1(transcribe::default_recognition_language);
+                        const bool preset = row.model == "small" || row.model == "medium" || row.model == "turbo";
+                        const int chunks = std::clamp(json.value("chunks").toInt(1), 1, 256);
+                        row.retryDraft = {{"source", source}, {"recognitionLanguage", language}, {"model", preset ? row.model : QString()}, {"customModel", preset ? QString() : row.model}, {"threads", std::clamp(json.value("threads").toInt(), 0, 256)}, {"chunks", chunks}, {"jobs", std::clamp(json.value("jobs").toInt(), 0, chunks)}, {"vad", json.value("vad").toBool(true)}};
+                    }
                 }
             } else {
                 if (const auto legacy = readSmallFile(directory + "/source.txt", 65536)) {

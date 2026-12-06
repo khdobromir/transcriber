@@ -709,6 +709,37 @@
     <context>
         <name>TranscriptionPage</name>
         <message>
+            <location filename="../TranscriptionPage.qml" line="11" />
+            <source>Автоопределение</source>
+            <translation>Auto-detect</translation>
+        </message>
+        <message>
+            <location filename="../TranscriptionPage.qml" line="48" />
+            <location filename="../TranscriptionPage.qml" line="141" />
+            <source>Язык распознавания</source>
+            <translation>Recognition language</translation>
+        </message>
+        <message>
+            <location filename="../TranscriptionPage.qml" line="68" />
+            <source>Поиск по названию или коду</source>
+            <translation>Search by name or code</translation>
+        </message>
+        <message>
+            <location filename="../TranscriptionPage.qml" line="102" />
+            <source>Языки не найдены</source>
+            <translation>No matching languages</translation>
+        </message>
+        <message>
+            <location filename="../TranscriptionPage.qml" line="149" />
+            <source>Язык распознавания: %1</source>
+            <translation>Recognition language: %1</translation>
+        </message>
+        <message>
+            <location filename="../TranscriptionPage.qml" line="239" />
+            <source>Повторить расшифровку…</source>
+            <translation>Transcribe again…</translation>
+        </message>
+        <message>
             <location filename="../TranscriptionPage.qml" line="26" />
             <source>Выберите видео или аудиофайл</source>
             <translation>Select a video or audio file</translation>

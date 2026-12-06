@@ -126,6 +126,60 @@ QJsonObject manifest(const QString& directory) {
 class IntegrationTests : public QObject {
     Q_OBJECT
 private slots:
+    void recognitionLanguageSurvivesRestartAndHistoryRestore() {
+        Fixture fixture;
+        fixture.release();
+        {
+            Backend backend(fixture.paths());
+            QCOMPARE(backend.draft().value("recognitionLanguage").toString(), QString("ru"));
+            backend.setRecognitionLanguage("auto");
+        }
+        QString result;
+        {
+            Backend backend(fixture.paths());
+            QCOMPARE(backend.draft().value("recognitionLanguage").toString(), QString("auto"));
+            backend.start(fixture.audio, fixture.options());
+            QTRY_COMPARE_WITH_TIMEOUT(backend.state(), TaskState::completed, 5000);
+            result = backend.taskResultDirectory();
+            QCOMPARE(manifest(result).value("requested_language").toString(), QString("auto"));
+            QCOMPARE(manifest(result).value("detected_language").toString(), QString("en"));
+            backend.setRecognitionLanguage("de");
+        }
+        Backend restarted(fixture.paths());
+        QCOMPARE(restarted.draft().value("recognitionLanguage").toString(), QString("de"));
+        QTRY_COMPARE(restarted.history()->rowCount(), 1);
+        restarted.viewResult(result);
+        QVERIFY(restarted.canRestoreHistoryInput());
+        restarted.setDraftValue("cookies", "old-cookies.txt");
+        restarted.setDraftValue("browser", "firefox");
+        restarted.setDraftValue("prompt", "old context");
+        restarted.restoreHistoryInput();
+        QCOMPARE(restarted.draft().value("source").toString(), fixture.audio);
+        QCOMPARE(restarted.draft().value("recognitionLanguage").toString(), QString("auto"));
+        QCOMPARE(restarted.draft().value("chunks").toInt(), 2);
+        for (const auto* key : {"cookies", "browser", "prompt"}) QVERIFY(!restarted.draft().contains(key));
+        restarted.start(restarted.draft().value("source").toString(), fixture.options());
+        QTRY_COMPARE_WITH_TIMEOUT(restarted.state(), TaskState::completed, 5000);
+        QVERIFY(restarted.taskResultDirectory() != result);
+        QCOMPARE(manifest(restarted.taskResultDirectory()).value("requested_language").toString(), QString("auto"));
+    }
+
+    void legacyResultRestoresRussianAndOpensTranscript() {
+        Fixture fixture;
+        const auto result = fixture.output + "/legacy";
+        const QJsonObject metadata{{"version", 1}, {"status", "completed"}, {"source", fixture.audio}, {"model", "medium"}, {"language", "ru"}};
+        put(result + "/result.json", QJsonDocument(metadata).toJson());
+        put(result + "/transcripts/transcript.txt", "Legacy transcript");
+        Backend backend(fixture.paths());
+        backend.setRecognitionLanguage("en");
+        QTRY_COMPARE(backend.history()->rowCount(), 1);
+        backend.viewResult(result);
+        QTRY_COMPARE(backend.transcript(), QString("Legacy transcript"));
+        QCOMPARE(backend.draft().value("recognitionLanguage").toString(), QString("en"));
+        backend.restoreHistoryInput();
+        QCOMPARE(backend.draft().value("recognitionLanguage").toString(), QString("ru"));
+    }
+
     void languageSwitchDoesNotRestartWorkers() {
         Fixture fixture;
         Backend backend(fixture.paths());

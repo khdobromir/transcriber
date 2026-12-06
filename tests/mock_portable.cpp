@@ -55,6 +55,8 @@ int execute(const std::vector<std::string>& args, const std::string& kind) {
         if (!startDelay.empty()) std::this_thread::sleep_for(std::chrono::milliseconds(std::stoi(startDelay)));
         const auto prefix = value("--output-file");
         const auto part = path_utf8(utf8_path(prefix).parent_path().filename());
+        if (value("--language") == "auto")
+            std::cerr << "whisper_full_with_state: auto-detected language: en (p = 0.995)\n";
         const std::string text = "Текст 😀 " + part + ".\n";
         std::cout << "\n[00:00:00.000 --> 00:00:00.100]  " << text << std::flush;
         std::cerr << "whisper_print_progress_callback: progress = 50%\n" << std::flush;
