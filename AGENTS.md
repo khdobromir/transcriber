@@ -36,6 +36,12 @@ Use relevant installed `.agents/skills/` guidance, not every skill for every tas
 | `qt-ui-design` | Desktop UX, adaptive layout and accessibility |
 | `systematic-debugging` | Investigating defects and regressions before fixing them |
 | `verification-before-completion` | Before claiming implementation or verification is complete |
+| `ponytail` | All implementation tasks; prefer the smallest complete change. |
+| `ponytail-review` | Review changes for unjustified complexity, duplication and unnecessary code. |
+
+Ponytail must not override correctness, resource safety,
+accessibility, compatibility, required functionality or
+meaningful regression coverage. Prefer simplicity over line-count reduction.
 
 ## Engineering invariants
 

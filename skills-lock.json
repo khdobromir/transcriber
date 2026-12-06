@@ -14,6 +14,20 @@
       "source": "abhixv/google-m3-expressive-design-skill",
       "sourceType": "github"
     },
+    "ponytail": {
+      "commit": "ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10",
+      "computedHash": "56d72677aca02689ac89bd48734e8c19b40ab86716d1257eaf5f1238b43cda6b",
+      "skillPath": "skills/ponytail/SKILL.md",
+      "source": "DietrichGebert/ponytail",
+      "sourceType": "github"
+    },
+    "ponytail-review": {
+      "commit": "ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10",
+      "computedHash": "fe7b781db99ce79d931cdc798b3fbccd84b82538de4a3fc5f6d9d466946d1458",
+      "skillPath": "skills/ponytail-review/SKILL.md",
+      "source": "DietrichGebert/ponytail",
+      "sourceType": "github"
+    },
     "qt-cpp-review": {
       "commit": "6b14b705c2cda548cf7d40d0473320ffea5bb642",
       "computedHash": "1a24c3bb4bbb001b3afe315d0eb38d987f7840e01a5a302c1c12a4d7d434aaf4",
