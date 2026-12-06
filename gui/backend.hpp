@@ -42,6 +42,7 @@ class Backend : public QObject {
     Q_PROPERTY(QString eta READ eta NOTIFY changed)
     Q_PROPERTY(QString outputDirectory READ outputDirectory NOTIFY changed)
     Q_PROPERTY(QString modelSelection READ modelSelection NOTIFY changed)
+    Q_PROPERTY(bool canRestoreHistoryInput READ canRestoreHistoryInput NOTIFY changed)
     Q_PROPERTY(QString appHome READ appHome CONSTANT)
     Q_PROPERTY(HistoryModel* history READ history CONSTANT)
     Q_PROPERTY(bool modelBusy READ modelBusy NOTIFY changed)
@@ -105,6 +106,10 @@ public:
     bool modelCanRecover() const { return models_.canRecover(); }
     QString modelBackupPath() const { return models_.backupPath(); }
     Q_INVOKABLE void start(const QString& input, const QVariantMap& settings);
+    Q_INVOKABLE QVariantList recognitionLanguages(const QString& locale) const;
+    Q_INVOKABLE void setRecognitionLanguage(const QString& code);
+    bool canRestoreHistoryInput() const;
+    Q_INVOKABLE void restoreHistoryInput();
     Q_INVOKABLE void cancel();
     Q_INVOKABLE void retry();
     Q_INVOKABLE void viewCurrentResult();

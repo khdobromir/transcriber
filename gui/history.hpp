@@ -11,6 +11,7 @@ struct HistoryRow {
     QString title, status, model, directory, date;
     bool available = true;
     qint64 created = 0;
+    QVariantMap retryDraft = {};
 };
 class HistoryModel : public QAbstractListModel {
     Q_OBJECT
@@ -30,6 +31,7 @@ public:
     void replace(QVector<HistoryRow> rows);
     void retranslate();
     QString statusFor(const QString& directory) const;
+    QVariantMap retryDraftFor(const QString& directory) const;
     static QVector<HistoryRow> scan(const QStringList& roots, const QStringList& known, const QVariantMap& timestamps = {},
                                     const std::shared_ptr<std::atomic<bool>>& cancel = {});
 

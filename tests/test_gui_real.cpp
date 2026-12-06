@@ -68,6 +68,7 @@ private slots:
         const auto binary = qEnvironmentVariable("TRANSCRIBE_REAL_BINARY"), audio = qEnvironmentVariable("TRANSCRIBE_REAL_AUDIO");
         const auto home = qEnvironmentVariable("TRANSCRIBE_REAL_HOME"), artifacts = qEnvironmentVariable("TRANSCRIBE_REAL_ARTIFACTS");
         const auto selection = qEnvironmentVariable("TRANSCRIBE_REAL_MODEL", "small");
+        const auto language = qEnvironmentVariable("TRANSCRIBE_REAL_LANGUAGE", "ru");
         QVERIFY2(QFileInfo(binary).isExecutable(), "Set TRANSCRIBE_REAL_BINARY to the installed CLI");
         QVERIFY2(QFileInfo(audio).isFile(), "Set TRANSCRIBE_REAL_AUDIO to the fixed speech example");
         QVERIFY2(!artifacts.isEmpty() && !QFileInfo::exists(artifacts), "Artifacts must be a new directory");
@@ -117,6 +118,7 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(!backend.modelBusy(), 30000);
         QCOMPARE(checksum(installedHome + "/models/" + modelFilename), modelHash);
         QCOMPARE(backend.modelSelection(), selection);
+        backend.setRecognitionLanguage(language);
         backend.start(audio, {{"output", artifacts + "/Результаты 😀"}, {"model", selection},
                               {"threads", 4}, {"chunks", 2}, {"jobs", 1}, {"vad", false}});
         QTRY_VERIFY_WITH_TIMEOUT(!backend.busy(), 300000);
@@ -126,6 +128,7 @@ private slots:
         if (!bytes) QFAIL("Missing installed candidate result manifest");
         const auto result = QJsonDocument::fromJson(*bytes).object();
         QCOMPARE(result.value("status").toString(), QString("completed")); QCOMPARE(result.value("code").toInt(-1), 0);
+        QCOMPARE(result.value("requested_language").toString(), language);
         QJsonObject exports;
         for (const auto* extension : {"txt", "srt", "vtt"}) {
             const auto path = directory + "/transcripts/transcript." + extension;

@@ -1,6 +1,7 @@
 #include "message.hpp"
 #include "cli.hpp"
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <fstream>
 #include <stdexcept>
@@ -41,9 +42,36 @@ void require_file(const fs::path& path, const Message& hint) {
 
 namespace {
 bool consumes_value(std::string_view arg) {
-    return arg == "--model" || arg == "--threads" || arg == "--chunks" || arg == "--jobs" ||
+    return arg == "--model" || arg == "--language" || arg == "--threads" || arg == "--chunks" || arg == "--jobs" ||
            arg == "--out" || arg == "--cache-dir" || arg == "--cache-limit-gib" ||
            arg == "--prompt" || arg == "--cookies" || arg == "--cookies-from-browser";
+}
+void validate_language(std::string_view code) {
+    if (!valid_recognition_language(code))
+        throw LocalizedError(Message{"Неподдерживаемый язык распознавания: " + std::string(code) + ". Список: transcribe --list-languages",
+                                     "Unsupported recognition language: " + std::string(code) + ". See transcribe --list-languages"});
+}
+
+void validate_model_language(const fs::path& model, const std::string& code) {
+    if (code == "en") return;
+    // whisper.cpp v1.9.4 reads GGML_FILE_MAGIC followed by n_vocab (little-endian).
+    // Unknown or unreadable headers are diagnosed by the engine's model loader.
+    constexpr uint32_t english_vocab = 51864, first_multilingual_vocab = 51865, first_multilingual_languages = 99;
+    std::ifstream input(model, std::ios::binary);
+    std::array<unsigned char, 8> bytes{};
+    if (!input.read(reinterpret_cast<char*>(bytes.data()), bytes.size()) ||
+        bytes[0] != 'l' || bytes[1] != 'm' || bytes[2] != 'g' || bytes[3] != 'g') return;
+    const uint32_t vocab = uint32_t{bytes[4]} | uint32_t{bytes[5]} << 8U |
+                           uint32_t{bytes[6]} << 16U | uint32_t{bytes[7]} << 24U;
+    if (vocab == english_vocab)
+        throw LocalizedError(Message{"Модель поддерживает только английский язык (en). Для " + code + " выберите многоязычную модель.",
+                                     "This model only supports English (en). Select a multilingual model for " + code + "."});
+    if (vocab >= first_multilingual_vocab && code != "auto") {
+        const auto languages = first_multilingual_languages + (vocab - first_multilingual_vocab);
+        if (static_cast<uint32_t>(recognition_language_id(code)) >= languages)
+            throw LocalizedError(Message{"Модель не поддерживает язык " + code + ". Выберите другую модель.",
+                                         "This model does not support language " + code + ". Select a different model."});
+    }
 }
 } // namespace
 bool machine_requested(std::span<const std::string_view> args) {
@@ -61,6 +89,7 @@ CliAction cli_action(std::span<const std::string_view> args) {
         if (arg == "--") break;
         if (arg == "--help") return CliAction::help;
         if (arg == "--version") return CliAction::version;
+        if (arg == "--list-languages") return CliAction::list_languages;
         if (consumes_value(arg)) ++i;
     }
     return CliAction::run;
@@ -69,6 +98,7 @@ bool oversubscribed(const Options& o, int logical_cpus) {
     return logical_cpus > 0 && o.jobs * o.threads > logical_cpus;
 }
 Inputs validate_inputs(const Options& o, const ValidationPaths& paths) {
+    validate_language(o.language);
     const auto& root = paths.root;
     const auto& cwd = paths.cwd;
     const auto absolute = [&](const fs::path& path) { return path.is_absolute() ? path : cwd / path; };
@@ -96,15 +126,17 @@ Inputs validate_inputs(const Options& o, const ValidationPaths& paths) {
 #endif
     }
     const std::string selected = o.model.empty() ? read_line(absolute(root) / "default-model") : o.model;
-    files.model_selection = selected;
-    files.model = selected == "small" || selected == "medium" || selected == "turbo"
+    const bool built_in = selected == "small" || selected == "medium" || selected == "turbo";
+    files.model = built_in
                       ? absolute(root) / "models" / ("ggml-" + preset(selected) + ".bin")
                       : absolute(utf8_path(selected));
+    files.model_selection = built_in ? selected : path_utf8(files.model);
 #ifdef _WIN32
     require_file(files.model, Message{"Скачайте или импортируйте модель на вкладке «Модели» в GUI", "Download or import a model on the Models tab in the GUI"});
 #else
     require_file(files.model, portable || o.machine ? Message{"Скачайте или импортируйте модель на вкладке «Модели» в GUI", "Download or import a model on the Models tab in the GUI"} : Message{"Скачай модель: bash scripts/download-model.sh small|medium|turbo", "Download a model: bash scripts/download-model.sh small|medium|turbo"});
 #endif
+    validate_model_language(files.model, o.language);
     files.vad_model = absolute(root) / "models/ggml-silero-v6.2.0.bin";
     if (o.vad) require_file(files.vad_model, portable || o.machine ? Message{"Скачайте или импортируйте VAD на вкладке «Модели» либо отключите VAD", "Download or import VAD on the Models tab, or disable VAD"} : Message{"Повтори установку или добавь --no-vad", "Repeat installation or add --no-vad"});
     files.url = o.input.starts_with("https://") || o.input.starts_with("http://");
@@ -144,7 +176,10 @@ Options parse_arguments(std::span<const std::string_view> args, int physical_cpu
         };
         if (!positional && arg == "--") positional = true;
         else if (!positional && arg == "--model") o.model = value();
-        else if (!positional && arg == "--threads") o.threads = positive_integer(value());
+        else if (!positional && arg == "--language") {
+            o.language = value();
+            validate_language(o.language);
+        } else if (!positional && arg == "--threads") o.threads = positive_integer(value());
         else if (!positional && arg == "--chunks") o.chunks = positive_integer(value());
         else if (!positional && arg == "--jobs") o.jobs = positive_integer(value());
         else if (!positional && arg == "--out") o.output = utf8_path(value());

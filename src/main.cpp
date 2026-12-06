@@ -16,13 +16,15 @@
 #endif
 namespace fs = std::filesystem;
 void help() {
-    std::cout << R"(Transcribe CLI — транскрипция русской речи на CPU
+    std::cout << R"(Transcribe CLI — транскрипция речи на CPU
 
 Использование:
   transcribe [параметры] "URL или путь к файлу"
 
 Параметры:
   --model small|medium|turbo|ПУТЬ.bin  Модель (по умолчанию выбранная при установке)
+  --language LANGUAGE                Код языка речи или auto (по умолчанию ru)
+  --list-languages                   Показать коды языков распознавания
   --threads N                        Потоки каждого whisper-cli (1–256)
                                      По умолчанию физические ядра / число работников
   --chunks N                         Число частей (1–256, по умолчанию 1)
@@ -68,6 +70,12 @@ int entry(const std::vector<std::string>& arguments) {
             std::cout << "transcribe " << TRANSCRIBE_VERSION << '\n';
             return 0;
         }
+        if (action == transcribe::CliAction::list_languages) {
+            std::cout << "auto\tАвтоопределение\n";
+            for (const auto& language : transcribe::recognition_languages())
+                std::cout << language.code << '\t' << language.en << '\n';
+            return 0;
+        }
         if (transcribe::machine_requested(args)) control = std::make_unique<transcribe::MachineControl>();
         const auto options = transcribe::parse_arguments(args, transcribe::physical_cpus());
         if (transcribe::oversubscribed(options, transcribe::logical_cpus()))
@@ -87,7 +95,7 @@ int entry(const std::vector<std::string>& arguments) {
                 else if (event.stage == "download") std::cout << "[1/3] Скачивание медиа по URL...\n";
                 else if (event.stage == "local") std::cout << "[1/3] Используется локальный файл\n";
                 else if (event.stage == "prepare") std::cout << "[2/3] WAV: моно, 16 кГц, PCM 16 бит...\n";
-                else if (event.stage == "recognize") std::cout << "[3/3] Русская речь, CPU, " << event.message << "...\n";
+                else if (event.stage == "recognize") std::cout << "[3/3] Распознавание речи (" << options.language << "), CPU, " << event.message << "...\n";
                 else if (event.stage == "split" && !event.message.empty()) std::cout << event.message << '\n';
                 else if (event.stage == "merge") std::cout << "Объединение и проверка расшифровок...\n";
             } else if (event.type == EventType::progress) progress.update(event.fraction, event.finished, event.total);

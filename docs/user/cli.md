@@ -5,6 +5,9 @@
 ```sh
 transcribe [OPTIONS] "FILE_OR_URL"
 transcribe --model small "lecture.wav"
+transcribe --language en "lecture.mp4"
+transcribe --language auto "lecture.wav"
+transcribe --list-languages
 transcribe --chunks 10 --jobs 2 --threads 3 --out "results" "lecture.mp4"
 transcribe --model medium --prompt "Tensor, covariant, basis" "lecture.wav"
 transcribe --no-progress "https://example.org/your-authorized-video"
@@ -20,6 +23,8 @@ the AppImage normally launches the GUI.
 | Option | Meaning / default |
 |---|---|
 | `--model small\|medium\|turbo\|PATH.bin` | Explicit preset/custom file; otherwise reads `TRANSCRIBE_HOME/default-model` (default data home if unset) |
+| `--language LANGUAGE` | Lowercase whisper.cpp code such as `ru`, `en`, `de`, or `auto`. Default `ru`. |
+| `--list-languages` | List codes and English names without opening a model or input. |
 | `--threads N` | Per-Whisper threads, 1–256; default `max(1, physical CPUs / jobs)` |
 | `--chunks N` | Requested parts, 1–256; default 1 |
 | `--jobs N` | Concurrent parts, 1–256, no greater than chunks; default `min(2, chunks, physical CPUs)` |
@@ -44,8 +49,17 @@ are clamped to 1–256. More workers each load a model and consume extra memory.
 Explicit oversubscription warns but does not silently change requested values.
 One input is accepted per process; Markdown `[text](URL)` is rejected.
 
+Language selection and `--list-languages` are available in current builds.
+The v0.5.0 release uses Russian recognition. Recognition produces text in the
+source language. For English-only models use `--language en`. See model
+compatibility and auto-detection limits in the [user guide](guide.md#inputs-and-models).
+
 Each run has ordered live TXT, final SRT/VTT, per-tool logs, `source.txt` and a
-version-1 `result.json`. The original local input remains untouched. The normal
+version-1 `result.json`. The manifest saves `requested_language` (code or `auto`),
+`language_auto` (boolean) and `detected_language` (code or JSON `null`). The
+`language` field holds the manually selected code or the reported auto-detection
+result. It is `null` when automatic detection yields no reliable recording-level
+code. Older version-1 results may have only `language`. The original local input remains untouched. The normal
 CLI reports stages/result locations rather than printing recognized speech.
 No arguments prints usage and exits 2; successful processing exits 0. Task
 errors generally exit 1; cancellation uses signal-style codes (explicit machine
@@ -54,7 +68,7 @@ successful saved result from progress alone.
 
 `--machine` is an integration interface, not ordinary terminal mode: keep stdin
 open and send `{"type":"cancel"}` followed by a newline to cancel. EOF means
-lost control. stdout contains events, stderr diagnostics. Help/version retain
+lost control. stdout contains events, stderr diagnostics. Help, version and language listing retain
 normal text output. Full fields, limits, error/commit semantics and independent
 contract tests are in [protocol v1](../architecture/protocol-v1.md).
 

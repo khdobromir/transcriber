@@ -8,12 +8,15 @@ import Transcribe
 ScrollView {
     id: page
     required property Backend backend
+    readonly property var recognitionLanguages: [{code: "auto", name: qsTr("Автоопределение"), otherName: ""}].concat(
+        backend.recognitionLanguages(backend.language ? backend.language.effectiveLanguage : "ru"))
     clip: true
     function chooseSource(): void { inputDialog.open() }
     function runTask(): void {
-        if (backend.active || source.text.trim().length === 0) return
+        if (backend.active || recognitionDialog.opened || source.text.trim().length === 0) return
         backend.start(source.text.trim(), {
             model: customModel.text.trim() || modelPicker.currentText,
+            language: backend.draft.recognitionLanguage,
             output: outputPath.text.trim(),
             threads: threadCount.value, chunks: chunkCount.value, jobs: jobCount.value,
             vad: vad.checked, prompt: prompt.text, cookies: cookies.text.trim(), browser: browser.text.trim(),
@@ -25,7 +28,7 @@ ScrollView {
         id: inputDialog
         title: qsTr("Выберите видео или аудиофайл")
         fileMode: FileDialog.OpenFile
-        onAccepted: { source.text = page.backend.filePath(selectedFile); source.forceActiveFocus() }
+        onAccepted: { page.backend.setDraftValue("source", page.backend.filePath(selectedFile)); source.forceActiveFocus() }
         onRejected: source.forceActiveFocus()
     }
     FolderDialog {
@@ -33,6 +36,78 @@ ScrollView {
         title: qsTr("Каталог результатов")
         onAccepted: { outputPath.text = page.backend.filePath(selectedFolder); outputPath.forceActiveFocus() }
         onRejected: outputPath.forceActiveFocus()
+    }
+    Dialog {
+        id: recognitionDialog
+        objectName: "recognitionLanguageDialog"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(420, parent.width - 32)
+        height: Math.min(480, parent.height - 32)
+        modal: true
+        title: qsTr("Язык распознавания")
+        enter: Transition {}
+        exit: Transition {}
+        background: Rectangle { radius: 28; color: UiStyle.colors.surfaceContainerHigh }
+        onOpened: {
+            languageSearch.clear()
+            languageSearch.forceActiveFocus()
+        }
+        onClosed: recognitionPicker.forceActiveFocus()
+
+        function choose(index: int): void {
+            if (index < 0 || index >= languageResults.count) return
+            page.backend.setRecognitionLanguage(languageResults.model[index].code)
+            close()
+        }
+
+        contentItem: ColumnLayout {
+            spacing: 8
+            UiField {
+                id: languageSearch
+                objectName: "recognitionLanguageSearch"
+                Layout.fillWidth: true
+                placeholderText: qsTr("Поиск по названию или коду")
+                onAccepted: recognitionDialog.choose(languageResults.currentIndex)
+                Accessible.name: placeholderText
+                Keys.onDownPressed: if (languageResults.count > 0) languageResults.forceActiveFocus()
+            }
+            ListView {
+                id: languageResults
+                objectName: "recognitionLanguageResults"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                keyNavigationEnabled: true
+                clip: true
+                model: {
+                    const query = languageSearch.text.trim().toLowerCase()
+                    const exact = page.recognitionLanguages.find(language => language.code === query)
+                    const matches = page.recognitionLanguages.filter(language => language !== exact
+                        && (language.code.includes(query) || language.name.toLowerCase().includes(query)
+                            || language.otherName.toLowerCase().includes(query)))
+                    return exact ? [exact].concat(matches) : matches
+                }
+                onModelChanged: currentIndex = count > 0 ? 0 : -1
+                Keys.onReturnPressed: recognitionDialog.choose(currentIndex)
+                Keys.onEnterPressed: recognitionDialog.choose(currentIndex)
+                ScrollBar.vertical: ScrollBar {}
+                delegate: UiButton {
+                    required property int index
+                    required property var modelData
+                    width: languageResults.width
+                    text: modelData.code === "auto" ? modelData.name : modelData.name + " (" + modelData.code + ")"
+                    checked: modelData.code === page.backend.draft.recognitionLanguage
+                    highlighted: ListView.isCurrentItem
+                    onClicked: recognitionDialog.choose(index)
+                }
+                Label {
+                    parent: languageResults
+                    anchors.centerIn: languageResults
+                    visible: languageResults.count === 0
+                    text: qsTr("Языки не найдены")
+                }
+            }
+        }
     }
     GridLayout {
         width: page.availableWidth
@@ -68,6 +143,17 @@ ScrollView {
                                 Layout.fillWidth: true
                                 Label { text: qsTr("Модель") }
                                 UiCombo { id: modelPicker; model: ["small", "medium", "turbo"]; currentIndex: Math.max(0, ["small", "medium", "turbo"].indexOf(page.backend.draft.model)); onActivated: page.backend.setDraftValue("model", currentText); enabled: !page.backend.active; Accessible.name: qsTr("Модель распознавания") }
+                                Label { text: qsTr("Язык распознавания"); Layout.columnSpan: 2 }
+                                UiButton {
+                                    id: recognitionPicker
+                                    objectName: "recognitionLanguagePicker"
+                                    Layout.fillWidth: true
+                                    Layout.columnSpan: 2
+                                    enabled: !page.backend.active
+                                    text: page.recognitionLanguages.find(language => language.code === page.backend.draft.recognitionLanguage)?.name ?? ""
+                                    onClicked: recognitionDialog.open()
+                                    Accessible.name: qsTr("Язык распознавания: %1").arg(text)
+                                }
                                 Label { text: qsTr("Результаты"); Layout.columnSpan: 2 }
                                 UiField { id: outputPath; text: page.backend.draft.output; onTextChanged: page.backend.setDraftValue("output", text); Layout.fillWidth: true; enabled: !page.backend.active; Accessible.name: qsTr("Каталог результатов") }
                                 UiButton { text: "…"; enabled: !page.backend.active; Accessible.name: qsTr("Выбрать каталог результатов"); onClicked: outputDialog.open() }
@@ -152,6 +238,16 @@ ScrollView {
                                 UiButton { text: "SRT"; onClicked: page.backend.openResult("srt") }
                                 UiButton { text: "VTT"; onClicked: page.backend.openResult("vtt") }
                                 UiButton { text: qsTr("Журналы"); onClicked: page.backend.openResult("logs") }
+                                UiButton {
+                                    objectName: "restoreHistoryInput"
+                                    visible: page.backend.canRestoreHistoryInput
+                                    text: qsTr("Повторить расшифровку…")
+                                    onClicked: {
+                                        page.backend.restoreHistoryInput()
+                                        page.ScrollBar.vertical.position = 0
+                                        source.forceActiveFocus()
+                                    }
+                                }
                             }
                             Label { text: page.backend.previewError; visible: text.length > 0; textFormat: Text.PlainText; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                             Label { objectName: "resultOpenError"; text: page.backend.resultOpenError; visible: text.length > 0; textFormat: Text.PlainText; wrapMode: Text.WordWrap; Layout.fillWidth: true }

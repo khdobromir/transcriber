@@ -1,6 +1,7 @@
 #include "support.hpp"
 #include "audio.hpp"
 #include "exports.hpp"
+#include <nlohmann/json.hpp>
 #include <array>
 #include <sched.h>
 #include <sys/inotify.h>
@@ -62,6 +63,41 @@ int main() {
     const auto add = [&](std::string_view name, auto run) {
         suite.add(std::string(name), [run = std::move(run)] { Fixture fixture; run(fixture); });
     };
+    add("list_languages_without_input_or_engine", [](Fixture& f) {
+        fs::remove(f.engine);
+        const auto result = f.invoke({"--list-languages"});
+        success(result);
+        for (const auto* code : {"auto", "en", "ru", "de", "haw", "yue"})
+            CHECK(contains(result.out, std::string(code) + '\t'));
+    });
+    for (const auto& code : {std::string{}, std::string("ru"), std::string("en"), std::string("de")}) {
+        add("manual_recognition_language_" + (code.empty() ? "default" : code), [code](Fixture& f) {
+            const auto expected = code.empty() ? "ru" : code;
+            auto args = code.empty() ? std::vector<std::string>{} : std::vector<std::string>{"--language", code};
+            args.push_back(f.audio.filename().string());
+            success(f.invoke(args, {{"EXPECTED_LANGUAGE", expected}}));
+            const auto json = nlohmann::json::parse(read(f.result() / "result.json"));
+            CHECK(json.at("language") == expected && json.at("requested_language") == expected);
+            CHECK(json.at("language_auto") == false && json.at("detected_language").is_null());
+            CHECK(json.at("source") == f.audio.string());
+        });
+    }
+    for (const auto& scenario : {"agreement", "disagreement", "low_confidence", "no_diagnostic", "silence"}) {
+        add(std::string("parallel_auto_language_") + scenario, [scenario = std::string_view(scenario)](Fixture& f) {
+            Env env{{"EXPECTED_LANGUAGE", "auto"}, {"DETECTED_LANGUAGE_1", "de"}, {"DETECTED_LANGUAGE_2", "de"}, {"OUT_OF_ORDER", "1"}};
+            if (scenario == "disagreement") env["DETECTED_LANGUAGE_2"] = "en";
+            if (scenario == "low_confidence") env["DETECTION_CONFIDENCE"] = "0.5";
+            if (scenario == "no_diagnostic") env.erase("DETECTED_LANGUAGE_2");
+            if (scenario == "silence") env["EMPTY_SPEECH"] = "1";
+            success(f.invoke({"--language", "auto", "--chunks", "2", "--jobs", "2", f.audio.string()}, env));
+            CHECK(std::ranges::count(f.calls(), "whisper-cli", &Call::kind) == 2);
+            const auto json = nlohmann::json::parse(read(f.result() / "result.json"));
+            CHECK(json.at("requested_language") == "auto" && json.at("language_auto") == true);
+            CHECK(json.at("language") == json.at("detected_language"));
+            if (scenario == "agreement") CHECK(json.at("detected_language") == "de");
+            else CHECK(json.at("detected_language").is_null());
+        });
+    }
     add("default_output_under_home_and_missing_home_override", [](Fixture& f) {
         success(test::invoke({TRANSCRIBE_BINARY, f.audio.string()}, f.env, f.root));
         CHECK(fs::is_regular_file(single(f.root / "home/Transcriptions") / "transcripts/transcript.txt"));
@@ -93,7 +129,8 @@ int main() {
         const std::string url = "https://example.org/video";
         success(f.invoke({url}));
         fs::remove(f.tools / "yt-dlp"); test::link(which("ffmpeg"), f.tools / "ffmpeg");
-        const auto result = f.invoke({url}, {{"PATH", f.tools.string()}}); success(result);
+        const auto result = f.invoke({"--language", "en", url}, {{"PATH", f.tools.string()}, {"EXPECTED_LANGUAGE", "en"}});
+        success(result);
         CHECK(contains(result.out, "из кэша") && f.calls().size() == 4 && entries(f.out) == 2);
     });
     add("cache_alias_same_video_skips_media_download", [](Fixture& f) {

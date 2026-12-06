@@ -4,6 +4,7 @@
 #include "cli.hpp"
 #include "platform.hpp"
 #include "result.hpp"
+#include <QCollator>
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -11,6 +12,7 @@
 #include <QJsonObject>
 #include <QStandardPaths>
 #include <QtConcurrent/QtConcurrentRun>
+#include <algorithm>
 #include <cmath>
 
 namespace {
@@ -86,6 +88,9 @@ Backend::Backend(Paths paths, Readers readers, QObject* parent)
     if (!readers_.history) readers_.history = HistoryModel::scan;
     output_ = settings_.value("output", pathText(transcribe::default_output())).toString();
     draft_ = {{"source", ""}, {"output", output_}, {"model", modelSelection_}, {"threads", 0}, {"chunks", 1}, {"jobs", 0}, {"vad", true}, {"cache", true}, {"refreshCache", false}, {"keepAudio", false}, {"cacheLimit", 10}};
+    const auto fallbackLanguage = QString::fromLatin1(transcribe::default_recognition_language);
+    const auto recognitionLanguage = settings_.value("recognition/language", fallbackLanguage).toString();
+    draft_.insert("recognitionLanguage", transcribe::valid_recognition_language(recognitionLanguage.toStdString()) ? recognitionLanguage : fallbackLanguage);
     roots_ = settings_.value("roots").toStringList();
     if (!roots_.contains(output_)) roots_.append(output_);
     known_ = settings_.value("history/directories").toStringList();
@@ -259,6 +264,27 @@ QString Backend::status() const {
     return {};
 }
 QString Backend::filePath(const QUrl& url) const { return url.toLocalFile(); }
+QVariantList Backend::recognitionLanguages(const QString& locale) const {
+    const auto localized = [](std::string_view value) { return QString::fromUtf8(value.data(), static_cast<qsizetype>(value.size())); };
+    const bool english = locale == "en";
+    QVariantList list;
+    const auto languages = transcribe::recognition_languages();
+    list.reserve(static_cast<qsizetype>(languages.size()));
+    for (const auto& language : languages)
+        list.append(QVariantMap{{"code", localized(language.code)}, {"name", localized(english ? language.en : language.ru)}, {"otherName", localized(english ? language.ru : language.en)}});
+    const QCollator collator{QLocale(locale)};
+    std::ranges::sort(list, [&collator](const QVariant& a, const QVariant& b) {
+        return collator.compare(a.toMap().value("name").toString(), b.toMap().value("name").toString()) < 0;
+    });
+    return list;
+}
+
+void Backend::setRecognitionLanguage(const QString& code) {
+    if (!transcribe::valid_recognition_language(code.toStdString())) return;
+    settings_.setValue("recognition/language", code);
+    setDraftValue("recognitionLanguage", code);
+}
+
 void Backend::start(const QString& input, const QVariantMap& values) {
     if (active()) return;
     desktop_->reset(1);
@@ -271,6 +297,8 @@ void Backend::start(const QString& input, const QVariantMap& values) {
     progress_ = -1;
     lastInput_ = input;
     lastValues_ = values;
+    const auto recognitionLanguage = values.value("language", draft_.value("recognitionLanguage")).toString();
+    lastValues_.insert("language", recognitionLanguage);
     transition(TaskState::starting);
     stage_ = UiText::translated("Backend", QT_TRANSLATE_NOOP("Backend", "Запуск…"));
     emit changed();
@@ -279,6 +307,7 @@ void Backend::start(const QString& input, const QVariantMap& values) {
         const auto add = [&](const QString& option, const QString& value) { if (!value.isEmpty()) arguments << option << value; };
         const auto selection = values.value("model", modelSelection_).toString();
         add("--model", selection);
+        arguments << "--language" << recognitionLanguage;
         for (const auto* key : {"threads", "chunks", "jobs"}) {
             const auto number = values.value(key).toInt();
             if (number > 0) add("--" + QString::fromLatin1(key), QString::number(number));
@@ -305,6 +334,7 @@ void Backend::start(const QString& input, const QVariantMap& values) {
         // GUI/harness and CLI live in different directories.
         transcribe::validate_inputs(options, {transcribe::utf8_path(dataRoot_.toUtf8().toStdString()), std::filesystem::current_path(),
                                               transcribe::utf8_path((QFileInfo(binary_).absolutePath() + "/tools").toUtf8().toStdString())});
+        setRecognitionLanguage(recognitionLanguage);
         if (selection == "small" || selection == "medium" || selection == "turbo") {
             modelSelection_ = selection;
             settings_.setValue("model", selection);
@@ -544,6 +574,21 @@ void Backend::retry() {
         start(input, values);
     }
 }
+bool Backend::canRestoreHistoryInput() const {
+    return !active() && !history_.retryDraftFor(selected_).isEmpty();
+}
+
+void Backend::restoreHistoryInput() {
+    if (active()) return;
+    auto restored = history_.retryDraftFor(selected_);
+    if (restored.isEmpty()) return;
+    if (restored.value("model").toString().isEmpty()) restored.insert("model", modelSelection_);
+    for (const auto* key : {"prompt", "cookies", "browser"}) draft_.remove(key);
+    for (auto item = restored.cbegin(); item != restored.cend(); ++item)
+        draft_.insert(item.key(), item.value());
+    emit draftChanged();
+}
+
 void Backend::openResult(const QString& extension) {
     openResultFile(false, extension);
 }

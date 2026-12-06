@@ -1,5 +1,6 @@
 #pragma once
 #include "message.hpp"
+#include "recognition_language.hpp"
 #include <filesystem>
 #include <cstdint>
 #include <span>
@@ -9,6 +10,7 @@
 namespace transcribe {
 struct Options {
     std::string input, model, browser, cookies, prompt;
+    std::string language = default_recognition_language;
     std::filesystem::path output, cache_dir;
     uint64_t cache_limit = uint64_t{10} * 1024 * 1024 * 1024;
     int threads = 0, chunks = 1, jobs = 0;
@@ -17,6 +19,7 @@ struct Options {
 enum class CliAction : std::uint8_t { run,
                                       help,
                                       version,
+                                      list_languages,
                                       usage };
 // args excludes argv[0]. This scan preserves help/version precedence and skips values.
 CliAction cli_action(std::span<const std::string_view> args);

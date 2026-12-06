@@ -2,8 +2,9 @@
 
 [Documentation](../README.md) · [Русский](ru/quick-start.md) · [User guide](guide.md)
 
-Transcribe v0.5.0 recognizes Russian speech locally on CPU. The GUI supports
-Russian and English; CLI console output remains Russian.
+Transcribe recognizes speech locally on CPU. The GUI interface supports Russian
+and English. CLI console output is in Russian. Current builds also support
+language selection for recognition. The v0.5.0 packages use Russian recognition.
 
 ## Download
 
@@ -56,7 +57,8 @@ After verification, extract the **entire ZIP**, preserve its directories and run
    beforehand, then use **Import small… / Импорт small…** and **Import VAD… / Импорт VAD…**.
    Match the selected preset before importing.
 3. Return to **Transcription / Расшифровка**, select your local speech recording
-   and an output directory. Keep one chunk and automatic CPU settings, then
+   and an output directory. In current builds choose the **Recognition language /
+   Язык распознавания** or **Auto-detect / Автоопределение**. Keep one chunk and automatic CPU settings, then
    choose **Start transcription / Начать расшифровку**.
 4. Wait for **Completed / Готово**, then open **Directory / Каталог** or **Full TXT / Полный TXT**.
    Each run has `transcripts/transcript.txt`, `.srt`, `.vtt`, `logs/`, `source.txt`

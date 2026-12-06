@@ -35,6 +35,34 @@ struct Files {
 }
 int main() {
     Suite suite;
+    suite.add("recognition_language_options", [] {
+        CHECK(parse({"audio.wav"}).language == "ru");
+        CHECK(recognition_languages().size() == 100);
+        for (const auto& language : recognition_languages())
+            CHECK(parse({"--language", language.code, "audio.wav"}).language == language.code);
+        CHECK(parse({"--language", "auto", "audio.wav"}).language == "auto");
+        rejected([] { (void)parse({"--language", "xx", "audio.wav"}); }, "--list-languages");
+    });
+    suite.add("model_language_compatibility_reads_vocabulary_not_filename", [] {
+        Files f;
+        const auto model = f.temp.path / "renamed.bin";
+        f.options.model = "renamed.bin";
+        write(model, std::string("lmgg\x98\xca\0\0", 8));
+        for (const auto* code : {"ru", "de", "auto"}) {
+            f.options.language = code;
+            rejected([&] { (void)f.validate(); }, "(en)");
+        }
+        f.options.language = "en";
+        CHECK(f.validate().model == model);
+        write(model, std::string("lmgg\x99\xca\0\0", 8));
+        f.options.language = "yue";
+        rejected([&] { (void)f.validate(); }, "yue");
+        f.options.language = "auto";
+        CHECK(f.validate().model == model);
+        write(model, std::string("lmgg\x9a\xca\0\0", 8));
+        f.options.language = "yue";
+        CHECK(f.validate().model == model);
+    });
     suite.add("cache_flags_limits_and_conflicts", [] {
         const auto o = parse({"--cache-dir", "my cache", "--cache-limit-gib", "20", "--no-progress", "--refresh-cache", "audio.wav"});
         CHECK(o.cache_dir == "my cache" && o.cache_limit == uint64_t{20} * 1024 * 1024 * 1024 && !o.progress && o.refresh_cache);
@@ -54,7 +82,7 @@ int main() {
                 rejected([&] { (void)parse({flag, number, "audio.wav"}); }, "Число должно");
     });
     suite.add("missing_and_empty_values", [] {
-        for (auto flag : {"--model", "--threads", "--chunks", "--jobs", "--out", "--cache-dir", "--cache-limit-gib", "--prompt", "--cookies", "--cookies-from-browser"}) {
+        for (auto flag : {"--model", "--language", "--threads", "--chunks", "--jobs", "--out", "--cache-dir", "--cache-limit-gib", "--prompt", "--cookies", "--cookies-from-browser"}) {
             rejected([&] { (void)parse({"audio.wav", flag}); }, "Нужно значение");
             rejected([&] { (void)parse({flag, "", "audio.wav"}); }, "Нужно значение");
         }
@@ -79,7 +107,8 @@ int main() {
         CHECK(action({"--version", "--help"}) == CliAction::version);
         CHECK(action({"--help", "--version"}) == CliAction::help);
         CHECK(action({"--", "--help"}) == CliAction::run);
-        for (auto flag : {"--model", "--threads", "--chunks", "--jobs", "--out", "--cache-dir", "--cache-limit-gib", "--prompt", "--cookies", "--cookies-from-browser"})
+        CHECK(action({"--list-languages"}) == CliAction::list_languages);
+        for (auto flag : {"--model", "--language", "--threads", "--chunks", "--jobs", "--out", "--cache-dir", "--cache-limit-gib", "--prompt", "--cookies", "--cookies-from-browser"})
             CHECK(action({flag, "--help", "audio.wav"}) == CliAction::run);
     });
     suite.add("deterministic_cpu_budget_and_explicit_override", [] {
