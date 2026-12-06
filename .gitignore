@@ -58,3 +58,6 @@ a.out
 
 # Local editor settings
 /.vscode/
+
+# graphify output
+graphify-out/
