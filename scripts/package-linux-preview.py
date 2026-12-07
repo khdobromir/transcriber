@@ -85,6 +85,8 @@ def main():
     license_dir = app / 'usr/share/licenses/transcribe'
     license_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy2(ROOT / 'third_party/material-color-utilities/LICENSE', license_dir / 'Material-Color-Utilities-Apache-2.0.txt')
+    for name in ('Roboto-Flex-OFL-1.1.txt', 'Material-Symbols-Apache-2.0.txt', 'Material-Symbols-NOTICE.txt'):
+        shutil.copy2(ROOT / 'third_party/gui-fonts' / name, license_dir / name)
     source_files = subprocess.check_output(['git', 'ls-files', '--cached', '--others', '--exclude-standard', '-z'], cwd=ROOT).split(b'\0')
     fingerprint = hashlib.sha256()
     for filename in sorted(f for f in source_files if f):

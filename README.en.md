@@ -112,8 +112,10 @@ transcribe --list-languages
 - **Models:** `small`, `medium`, `turbo`; SHA-256 verified download/import, Silero VAD.
 - **Recognition:** manual or automatic language selection, live partial text, progress, approximate ETA, cancellation and CPU parallelism controls.
 - **Export:** TXT, SRT, VTT and a separate result directory for each run.
-- **GUI:** history, Russian and English languages, preserved reading position; Material You / Material 3,
-  light/dark themes, wallpaper or image palettes and reduced motion.
+- **GUI:** adaptive transcription workspace with an expanding reader, history,
+  Russian and English languages, and preserved reading position when recognition stops.
+  Material 3 light and dark themes offer four color schemes, wallpaper or image
+  palettes, and reduced motion.
 
 ## Local processing and data
 

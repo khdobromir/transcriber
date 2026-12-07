@@ -3,6 +3,9 @@ import QtQuick.Controls
 import Transcribe
 
 Pane {
-    padding: 20
-    background: Rectangle { radius: 20; color: UiStyle.colors.surfaceContainer }
+    id: card
+    property color fillColor: UiStyle.colors.surfaceContainer
+    property real cornerRadius: UiStyle.radiusLg
+    padding: UiStyle.spaceLg
+    background: Rectangle { radius: card.cornerRadius; color: card.fillColor }
 }

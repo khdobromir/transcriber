@@ -12,6 +12,8 @@
 #include <QTest>
 #include <QSignalSpy>
 #include <QPalette>
+#include <QPainterPath>
+#include <QRawFont>
 #include <QScopeGuard>
 #include <QtQml/qqmlextensionplugin.h>
 #include <cmath>
@@ -56,6 +58,10 @@ private slots:
         window->resize(720, 420);
         auto* source = window->findChild<QQuickItem*>("sourceInput");
         QVERIFY(source);
+        const auto font = QRawFont::fromFont(source->property("font").value<QFont>());
+        QCOMPARE(font.familyName(), QString("Roboto Flex"));
+        QVERIFY(font.supportsCharacter(U'A'));
+        QVERIFY(font.supportsCharacter(U'ё'));
         source->setProperty("text", QString(1024, QChar(0x044f)));
         source->forceActiveFocus();
         QTRY_VERIFY(source->hasActiveFocus());
@@ -90,26 +96,38 @@ private slots:
         auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
         QVERIFY(window);
         auto* source = window->findChild<QQuickItem*>("sourceInput");
-        QVERIFY(source);
+        auto* reader = window->findChild<QQuickItem*>("transcriptScroll");
+        QVERIFY(source && reader);
         auto* navigation = window->findChild<QQuickItem*>("navigationTabs");
         QVERIFY(navigation);
         source->setProperty("text", QString("Draft лекция 😀"));
         QCOMPARE(backend.draft().value("source").toString(), QString("Draft лекция 😀"));
+        backend.setDraftValue("output", QStringLiteral("Transcriptions"));
         const auto artifact = qEnvironmentVariable("TRANSCRIBE_GUI_VISUAL_DIRECTORY");
         for (const auto* language : {"ru", "en"}) {
             backend.language()->setSelection(language);
             for (const auto* mode : {"light", "dark"}) {
                 backend.theme()->setMode(mode);
                 backend.theme()->setCustomColor(QColor("#0061a4"));
-                for (const auto size : {QSize(720, 420), QSize(999, 540), QSize(1000, 540), QSize(1400, 800), QSize(720, 420)}) {
+                for (const auto size :
+                     {QSize(720, 420), QSize(967, 540), QSize(968, 540), QSize(1119, 780), QSize(1120, 780), QSize(1400, 800), QSize(720, 420)}) {
                     window->resize(size);
                     QTest::qWait(20);
-                    QCOMPARE(window->property("expandedNavigation").toBool(), size.width() >= 1000);
+                    QCOMPARE(window->property("expandedNavigation").toBool(), size.width() >= 1120);
                     for (int page = 0; page < 4; ++page) {
                         navigation->setProperty("currentIndex", page);
                         QTest::qWait(20);
                         QCOMPARE(window->findChild<QQuickItem*>("sourceInput"), source);
                         QCOMPARE(source->property("text").toString(), QString("Draft лекция 😀"));
+                        if (page == 0) {
+                            const auto sourceRight = source->mapToScene(QPointF(source->width(), 0)).x();
+                            const auto readerLeft = reader->mapToScene(QPointF{}).x();
+                            const bool sideBySide = readerLeft > sourceRight;
+                            QCOMPARE(sideBySide, size.width() >= 968);
+                            if (sideBySide) {
+                                QVERIFY(reader->height() > 260);
+                            }
+                        }
                         if (!artifact.isEmpty()) {
                             QVERIFY(QDir().mkpath(artifact));
                             const auto name = QString("/%1-%2-%3x%4-page%5.png").arg(language, mode).arg(size.width()).arg(size.height()).arg(page);
@@ -134,6 +152,25 @@ private slots:
         QVERIFY(window);
         auto* button = window->findChild<QQuickItem*>("probeButton");
         QVERIFY(button);
+        const QRawFont symbols(QStringLiteral(":/fonts/MaterialSymbolsRounded.ttf"), 24);
+        QCOMPARE(symbols.familyName(), QString("Material Symbols Rounded"));
+        for (const auto glyph : {U'\ue8d2', U'\ue8b3', U'\ue53b', U'\ue8b8'}) QVERIFY(symbols.supportsCharacter(glyph));
+        const auto labelFont = button->property("font").value<QFont>();
+        const auto weight = QFont::Tag("wght");
+        QCOMPARE(labelFont.variableAxisValue(weight), 550.0F);
+#ifdef Q_OS_LINUX
+        auto normalFont = labelFont;
+        normalFont.setVariableAxis(weight, 400.0F);
+        const auto normal = QRawFont::fromFont(normalFont);
+        const auto emphasized = QRawFont::fromFont(labelFont);
+        QCOMPARE(emphasized.familyName(), QString("Roboto Flex"));
+        const auto glyph = emphasized.glyphIndexesForString(QStringLiteral("M")).first();
+        QVERIFY(glyph != 0);
+        QVERIFY(emphasized.pathForGlyph(glyph) != normal.pathForGlyph(glyph));
+#endif
+        auto* buttonShape = button->property("background").value<QQuickItem*>();
+        QVERIFY(buttonShape);
+        const auto restingRadius = buttonShape->property("radius").toReal();
         auto* field = window->findChild<QQuickItem*>("probeField");
         QVERIFY(field);
         auto* toggle = window->findChild<QQuickItem*>("probeSwitch");
@@ -151,10 +188,16 @@ private slots:
                 QTest::mouseMove(window, point);
                 QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, point);
                 QVERIFY(button->property("down").toBool());
+                if (reduced) {
+                    QVERIFY(buttonShape->property("radius").toReal() < restingRadius);
+                } else {
+                    QTRY_VERIFY(buttonShape->property("radius").toReal() < restingRadius);
+                }
                 QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, point);
                 toggle->forceActiveFocus();
                 QTest::keyClick(window, Qt::Key_Space);
                 QTest::qWait(200);
+                QCOMPARE(buttonShape->property("radius").toReal(), restingRadius);
                 const auto artifact = qEnvironmentVariable("TRANSCRIBE_GUI_VISUAL_DIRECTORY");
                 if (!artifact.isEmpty()) {
                     QVERIFY(QDir().mkpath(artifact));
@@ -162,6 +205,87 @@ private slots:
                 }
             }
         }
+    }
+    void appearanceSchemesPreserveState() {
+        QTemporaryDir temp;
+        const auto result = temp.filePath("demo");
+        QVERIFY(QDir().mkpath(result + "/transcripts"));
+        const QByteArray sample = QStringLiteral(
+                                      "Семинар о городской среде\n\n"
+                                      "Сегодня сравним, как освещение и материалы влияют на восприятие пространства.\n\n"
+                                      "Research notes: compare the same street in daylight and after sunset.")
+                                      .toUtf8();
+        QFile transcript(result + "/transcripts/transcript.txt");
+        QVERIFY(transcript.open(QIODevice::WriteOnly));
+        QCOMPARE(transcript.write(sample), sample.size());
+        transcript.close();
+        QFile manifest(result + "/result.json");
+        QVERIFY(manifest.open(QIODevice::WriteOnly));
+        const QByteArray metadata = R"({"version":1,"status":"completed","model":"medium"})";
+        QCOMPARE(manifest.write(metadata), metadata.size());
+        manifest.close();
+        const auto settingsPath = temp.filePath("settings.ini");
+        {
+            QSettings settings(settingsPath, QSettings::IniFormat);
+            settings.setValue("output", temp.path());
+        }
+        Backend backend({"missing", settingsPath, temp.filePath("data")});
+        backend.initializeLanguage();
+        backend.language()->setSelection("ru");
+        backend.theme()->setCustomColor(QColor("#6750a4"));
+        QTRY_COMPARE(backend.history()->statusFor(result), QString("completed"));
+        backend.viewResult(result);
+        QTRY_COMPARE(backend.transcript(), QString::fromUtf8(sample));
+        QQmlApplicationEngine engine;
+        QStringList warnings;
+        connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError>& errors) {
+            for (const auto& error : errors) warnings.append(error.toString());
+        });
+        connect(backend.language(), &LanguageController::changed, &engine, &QQmlEngine::retranslate);
+        engine.setInitialProperties({{"backend", QVariant::fromValue(&backend)}});
+        engine.load(QUrl::fromLocalFile(GUI_QML_SOURCE));
+        QVERIFY2(!engine.rootObjects().isEmpty(), qPrintable(warnings.join('\n')));
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        auto* source = window->findChild<QQuickItem*>("sourceInput");
+        auto* reader = window->findChild<QQuickItem*>("transcriptText");
+        auto* nav = window->findChild<QQuickItem*>("navigationTabs");
+        auto* picker = window->findChild<QQuickItem*>("themeSchemePicker");
+        QVERIFY(source && reader && nav && picker);
+        source->setProperty("text", QStringLiteral("Запись семинара.wav"));
+        backend.setDraftValue("output", QStringLiteral("Transcriptions"));
+        QVERIFY(QMetaObject::invokeMethod(reader, "select", Q_ARG(int, 0), Q_ARG(int, 7)));
+        const auto selection = reader->property("selectedText").toString();
+        QVERIFY(!selection.isEmpty());
+        nav->setProperty("currentIndex", 3);
+        picker->forceActiveFocus();
+        QTRY_VERIFY(picker->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Down);
+        QTRY_COMPARE(backend.theme()->scheme(), QString("expressive"));
+        QTRY_COMPARE(picker->property("displayText").toString(), QString("Выразительная"));
+        backend.language()->setSelection("en");
+        QTRY_COMPARE(picker->property("displayText").toString(), QString("Expressive"));
+        QCOMPARE(backend.theme()->scheme(), QString("expressive"));
+        backend.language()->setSelection("ru");
+        nav->setProperty("currentIndex", 0);
+        const auto artifact = qEnvironmentVariable("TRANSCRIBE_GUI_VISUAL_DIRECTORY");
+        for (const auto* mode : {"light", "dark"}) {
+            backend.theme()->setMode(QString::fromLatin1(mode));
+            for (const auto* scheme : {"tonal-spot", "expressive", "vibrant", "neutral"}) {
+                backend.theme()->setScheme(QString::fromLatin1(scheme));
+                QTRY_COMPARE(window->color(), backend.theme()->colors().value("surface").value<QColor>());
+                QCOMPARE(picker->property("currentValue").toString(), backend.theme()->scheme());
+                QCOMPARE(source->property("text").toString(), QString("Запись семинара.wav"));
+                QCOMPARE(backend.resultDirectory(), result);
+                QCOMPARE(reader->property("selectedText").toString(), selection);
+                if (!artifact.isEmpty()) {
+                    QVERIFY(QDir().mkpath(artifact));
+                    const auto name = QString("/%1-%2.png").arg(scheme, mode);
+                    QVERIFY(window->grabWindow().save(artifact + name));
+                }
+            }
+        }
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
     void liveLanguagePreservesWindowAndMessages() {
         QTemporaryDir temp;

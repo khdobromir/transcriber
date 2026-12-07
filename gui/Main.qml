@@ -13,9 +13,10 @@ ApplicationWindow {
     visible: true
     title: qsTr("Transcribe")
     color: UiStyle.colors.surface
-    font.pixelSize: 14
+    font.family: UiStyle.textFont.name
+    font.pixelSize: UiStyle.bodyMediumSize
     property bool closeRequested: false
-    readonly property bool expandedNavigation: width >= 1000
+    readonly property bool expandedNavigation: width >= 1120
     Material.theme: backend.theme.dark ? Material.Dark : Material.Light
     Material.accent: UiStyle.colors.primary
     Material.primary: UiStyle.colors.primary
@@ -50,7 +51,7 @@ ApplicationWindow {
         standardButtons: Dialog.NoButton
         enter: Transition {}
         exit: Transition {}
-        background: Rectangle { radius: 28; color: UiStyle.colors.surfaceContainerHigh }
+        background: Rectangle { radius: UiStyle.radiusXl; color: UiStyle.colors.surfaceContainerHigh }
         contentItem: ScrollView {
             clip: true
             ColumnLayout {
@@ -81,7 +82,7 @@ ApplicationWindow {
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: 12; spacing: 12
                 Image { source: "qrc:/icons/icon.png"; Layout.preferredWidth: 40; Layout.preferredHeight: 40; Layout.alignment: Qt.AlignHCenter; fillMode: Image.PreserveAspectFit; Accessible.ignored: true }
-                Label { text: "Transcribe"; visible: window.expandedNavigation; font.pixelSize: 22; font.weight: Font.DemiBold; Layout.alignment: Qt.AlignHCenter }
+                Label { text: "Transcribe"; visible: window.expandedNavigation; font.pixelSize: UiStyle.titleLargeSize; font.weight: Font.DemiBold; Layout.alignment: Qt.AlignHCenter }
                 Item {
                     id: navigation
                     objectName: "navigationTabs"
@@ -113,9 +114,10 @@ ApplicationWindow {
             }
         }
         ColumnLayout {
+            spacing: UiStyle.spaceLg
             Layout.fillWidth: true; Layout.fillHeight: true
-            Layout.margins: 24; spacing: 16
-            Label { text: [qsTr("Расшифровка"), qsTr("История"), qsTr("Модели"), qsTr("Настройки")][navigation.currentIndex]; font.pixelSize: 28; font.weight: Font.DemiBold }
+            Layout.margins: window.expandedNavigation ? UiStyle.spaceXl : UiStyle.spaceLg
+            Label { text: [qsTr("Расшифровка"), qsTr("История"), qsTr("Модели"), qsTr("Настройки")][navigation.currentIndex]; font.pixelSize: UiStyle.headlineSize; font.weight: Font.DemiBold }
             StackLayout {
                 currentIndex: navigation.currentIndex
                 Layout.fillWidth: true; Layout.fillHeight: true

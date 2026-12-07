@@ -93,4 +93,11 @@ notices remain in licenses/yt-dlp-embedded-notices.
 The GUI embeds the C++ Material Color Utilities library (Apache-2.0), revision
 `dd62982dfdefdfc9232ce8d76e122fb1c6d188ae`. Sources, license, archive digest and
 local portability changes are retained in `third_party/material-color-utilities`.
-It generates local Tonal Spot palettes; no online service is used.
+It generates the application's dynamic palettes locally.
+
+## GUI fonts
+
+The executable embeds Roboto Flex (SIL OFL 1.1) and a modified four-icon Material
+Symbols Rounded subset (Apache 2.0). Their original license texts are in
+`licenses/`. Source pins and subset details are in `third_party/README.md`
+in the matching source archive.

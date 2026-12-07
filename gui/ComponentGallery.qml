@@ -9,11 +9,18 @@ ApplicationWindow {
     required property Backend backend
     width: 720; height: 540; visible: true
     color: UiStyle.colors.surface
+    font.family: UiStyle.textFont.name
     Component.onCompleted: UiStyle.controller = backend.theme
     ColumnLayout {
         anchors.fill: parent; anchors.margins: 24; spacing: 16
         RowLayout {
-            UiButton { objectName: "probeButton"; text: "Material 3"; highlighted: true }
+            UiButton {
+                objectName: "probeButton"
+                text: "Material 3"
+                symbol: 0
+                highlighted: true
+                implicitHeight: UiStyle.primaryButtonHeight
+            }
             UiButton { text: "Disabled"; enabled: false }
             UiCheck { objectName: "probeCheck"; text: "Checkbox"; checked: true }
         }

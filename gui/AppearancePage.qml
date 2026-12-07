@@ -77,6 +77,22 @@ ScrollView {
                     onActivated: page.backend.theme.mode = ["system", "light", "dark"][currentIndex]
                     Accessible.name: qsTr("Режим темы")
                 }
+                Label { text: qsTr("Цветовая схема") }
+                UiCombo {
+                    objectName: "themeSchemePicker"
+                    textRole: "label"
+                    valueRole: "id"
+                    model: [
+                        { id: "tonal-spot", label: qsTr("Тональная") },
+                        { id: "expressive", label: qsTr("Выразительная") },
+                        { id: "vibrant", label: qsTr("Яркая") },
+                        { id: "neutral", label: qsTr("Нейтральная") }
+                    ]
+                    currentValue: page.backend.theme.scheme
+                    Layout.fillWidth: true
+                    Accessible.name: qsTr("Цветовая схема")
+                    onActivated: page.backend.theme.scheme = currentValue
+                }
                 UiSwitch { objectName: "reducedMotionSwitch"; Layout.fillWidth: true; text: qsTr("Уменьшить анимации"); checked: page.backend.theme.reducedMotion; onToggled: page.backend.theme.reducedMotion = checked }
                 Label { text: qsTr("Язык интерфейса") }
                 UiCombo {

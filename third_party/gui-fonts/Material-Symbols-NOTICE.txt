@@ -1,0 +1,6 @@
+Material Symbols Rounded
+Copyright 2026 Google LLC.
+
+Transcribe distributes a modified copy of the font. This subset retains only
+Subject, History, Layers and Settings from the upstream Material Symbols Rounded.
+The original Apache License 2.0 is in Material-Symbols-Apache-2.0.txt.

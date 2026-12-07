@@ -8,17 +8,20 @@ history result. Cookie fields remain in memory and are not persisted.
 
 ## Appearance
 
-Settings offers system/light/dark modes, wallpaper, a local image, four seed
-presets, a HEX color, and reduced motion. Wallpaper and system mode are separate
-integrations. The first-run defaults are wallpaper and system mode. Missing
-sources preserve the last successful seed across restarts, falling back to
+Settings offers system/light/dark modes, Tonal Spot, Expressive, Vibrant and
+Neutral schemes, wallpaper, a local image, four seed presets, a HEX color, and
+reduced motion. Scheme selection is stored independently of the seed source
+and mode. The first-run defaults are Tonal Spot, wallpaper and system mode.
+An unknown scheme ID falls back to Tonal Spot. Missing sources preserve the
+last successful seed across restarts, falling back to
 `#6750a4`. Palette calculations are local and never upload images.
 
 The pinned Material Color Utilities sources and documented portability patches
 are under `third_party/material-color-utilities`. The algorithm composites alpha
 on white in sRGB, fits inside 128 × 128, quantizes with Celebi (128 colors), scores
-one candidate, and builds light/dark Tonal Spot schemes at contrast 0.0. Decoder
-subsampling is used where supported. All semantic colors come from the same
+one candidate, and builds light/dark palettes for the selected scheme at
+contrast 0.0. Scheme changes reuse the current seed even during image analysis.
+Decoder subsampling is used where supported. All semantic colors come from the same
 scheme; selected text and keyboard focus have explicit colors.
 
 The cache contains at most 16 successful seeds and no original images. Its
@@ -53,15 +56,22 @@ Unknown mode falls back to dark. Explicit light/dark overrides detection.
 
 ## Layout and component policy
 
+The application font is Roboto Flex with system glyph fallback. Navigation
+uses the four embedded Material Symbols Rounded glyphs. Both resources are
+available offline. See [font provenance and licenses](../../third_party/README.md#gui-fonts).
+
 The supported minimum client area is 720 × 420 logical pixels. All pages scroll.
 Navigation switches between 80-pixel icons and a 216-pixel labeled rail at window
-width 1000. Transcription uses two columns only at content width 844 or wider
-(400 + 24 + 420). Active operation progress and cancellation stay in the shell.
-The source, result and history selection are independent.
+width 1120. Transcription switches to two columns at 844 pixels of available
+width after insets and the scrollbar gutter. The form has a separate source
+panel and a 56-pixel start action. In two columns the form caps at 480 pixels
+and the transcript reader expands into the remaining width and height. Active
+operation progress and cancellation stay in the shell. The source, result and
+history selection are independent.
 
 | Component | Implementation and state coverage |
 | --- | --- |
-| Button / navigation | Qt Quick Templates, semantic fill/ink, hover, press, checked, disabled, focus |
+| Button / navigation | Qt Quick Templates, semantic fill/ink, hover, press shape, checked, disabled, focus. Reduced motion uses immediate press shapes |
 | Text field / transcript | Templates, outlined/container surface, selection and focus; no floating-label animation |
 | Checkbox / switch | Templates, semantic indicator; switch movement respects reduced motion |
 | Combo / spin box | Templates with public popup/delegate/indicator APIs; no Material private helpers |

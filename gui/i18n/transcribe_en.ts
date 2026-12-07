@@ -90,6 +90,32 @@
             <source>Язык интерфейса</source>
             <translation>Interface language</translation>
         </message>
+        <message>
+            <location filename="../AppearancePage.qml" line="80" />
+            <location filename="../AppearancePage.qml" line="93" />
+            <source>Цветовая схема</source>
+            <translation>Color scheme</translation>
+        </message>
+        <message>
+            <location filename="../AppearancePage.qml" line="86" />
+            <source>Тональная</source>
+            <translation>Tonal Spot</translation>
+        </message>
+        <message>
+            <location filename="../AppearancePage.qml" line="87" />
+            <source>Выразительная</source>
+            <translation>Expressive</translation>
+        </message>
+        <message>
+            <location filename="../AppearancePage.qml" line="88" />
+            <source>Яркая</source>
+            <translation>Vibrant</translation>
+        </message>
+        <message>
+            <location filename="../AppearancePage.qml" line="89" />
+            <source>Нейтральная</source>
+            <translation>Neutral</translation>
+        </message>
     </context>
     <context>
         <name>Backend</name>

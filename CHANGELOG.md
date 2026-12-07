@@ -7,6 +7,10 @@
   codes. English-only models require `--language en` or English in the GUI.
 - Save the requested language and the auto-detection result in `result.json`.
   Restore the source, requested language and recognition settings from GUI history.
+- Start the Material 3 Expressive GUI update with a separate source panel, a
+  larger start button and a transcript reader that expands in the two-column layout.
+- Embed Roboto Flex and the navigation's Material Symbols Rounded icons.
+  Add persistent selection of Tonal Spot, Expressive, Vibrant and Neutral palettes.
 
 ## v0.5.0 — 2026-11-04
 

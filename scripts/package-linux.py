@@ -263,7 +263,7 @@ def main():
         run("qmllint", ["cmake", "--build", build, "--target", "all_qmllint"])
     run("install", ["cmake", "--install", build, "--prefix", appdir / "usr"])
     tools = appdir / "usr/bin/tools"; tools.mkdir()
-    licenses = appdir / "usr/share/transcribe/licenses"; licenses.mkdir(parents=True)
+    licenses = appdir / "usr/share/transcribe/licenses"; licenses.mkdir(parents=True, exist_ok=True)
     collect_qt_notices(source_lock["qt"]["downloads"], cache, licenses / "Qt-source-notices")
     collect_runtime_notices(source_lock, lock["downloads"]["runtime"], dependencies["runtime"], cache, licenses)
     collect_standalone_notices(dependencies["yt-dlp"], lock["downloads"]["yt-dlp"]["sha256"],
