@@ -134,8 +134,15 @@ ApplicationWindow {
                     anchors.fill: parent; spacing: 12
                     ColumnLayout {
                         Layout.fillWidth: true
-                        Label { text: window.backend.modelBusy ? window.backend.modelStatus : window.backend.stage || window.backend.status; Layout.fillWidth: true; elide: Text.ElideRight; textFormat: Text.PlainText }
-                        UiProgress { Layout.fillWidth: true; value: window.backend.modelBusy ? window.backend.modelProgress : window.backend.progress; indeterminate: value < 0 }
+                        Label { id: operationStatus; text: window.backend.modelBusy ? window.backend.modelStatus : window.backend.stage || window.backend.status; Layout.fillWidth: true; elide: Text.ElideRight; textFormat: Text.PlainText }
+                        UiProgress {
+                            objectName: "operationProgress"
+                            readonly property real operationValue: window.backend.modelBusy ? window.backend.modelProgress : window.backend.progress
+                            value: Math.max(0, operationValue)
+                            indeterminate: operationValue < 0
+                            Layout.fillWidth: true
+                            Accessible.name: operationStatus.text
+                        }
                     }
                     UiButton { text: qsTr("Отменить"); enabled: window.backend.modelBusy || window.backend.canCancel; onClicked: window.backend.cancel() }
                 }

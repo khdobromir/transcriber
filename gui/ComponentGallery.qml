@@ -30,7 +30,7 @@ ApplicationWindow {
         UiSpin { from: 0; to: 256; value: 4 }
         UiTextArea { text: "Material surface"; Layout.fillWidth: true }
         UiButton { text: "List item"; Layout.fillWidth: true; checked: true }
-        UiProgress { Layout.fillWidth: true; value: 0.65 }
+        UiProgress { objectName: "probeProgress"; Layout.fillWidth: true; value: 0.65 }
         Item { Layout.fillHeight: true }
     }
 }

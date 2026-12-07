@@ -205,6 +205,34 @@ private slots:
                 }
             }
         }
+        auto* progress = window->findChild<QQuickItem*>("probeProgress");
+        QVERIFY(progress);
+        auto* indicator = progress->findChild<QQuickItem*>("progressIndicator");
+        QVERIFY(indicator);
+        backend.theme()->setReducedMotion(false);
+        progress->setProperty("indeterminate", true);
+        const auto initialX = indicator->x();
+        QTRY_VERIFY(std::abs(indicator->x() - initialX) > 2);
+        const auto artifact = qEnvironmentVariable("TRANSCRIBE_GUI_VISUAL_DIRECTORY");
+        if (!artifact.isEmpty()) QVERIFY(window->grabWindow().save(artifact + "/progress-sweep.png"));
+        backend.theme()->setReducedMotion(true);
+        QCOMPARE(indicator->x() + indicator->width() / 2, progress->width() / 2);
+        const auto staticX = indicator->x();
+        QTest::qWait(100);
+        QCOMPARE(indicator->x(), staticX);
+        if (!artifact.isEmpty()) QVERIFY(window->grabWindow().save(artifact + "/progress-reduced.png"));
+        backend.theme()->setReducedMotion(false);
+        QTRY_VERIFY(std::abs(indicator->x() - staticX) > 2);
+        progress->setVisible(false);
+        const auto hiddenX = indicator->x();
+        QTest::qWait(100);
+        QCOMPARE(indicator->x(), hiddenX);
+        progress->setVisible(true);
+        backend.theme()->setReducedMotion(true);
+        progress->setProperty("value", 0.25);
+        progress->setProperty("indeterminate", false);
+        QCOMPARE(indicator->x(), 0.0);
+        QCOMPARE(indicator->width(), progress->width() / 4);
     }
     void appearanceSchemesPreserveState() {
         QTemporaryDir temp;
@@ -407,6 +435,10 @@ private slots:
         QVERIFY(window);
         backend.downloadModel("medium");
         QVERIFY(backend.modelBusy());
+        QCOMPARE(backend.modelProgress(), -1.0);
+        auto* progress = window->findChild<QQuickItem*>("operationProgress");
+        QVERIFY(progress);
+        QTRY_VERIFY_WITH_TIMEOUT(progress->property("indeterminate").toBool(), 500);
         window->close();
         auto* confirmation = window->findChild<QObject*>("closeConfirmation");
         QVERIFY(confirmation);

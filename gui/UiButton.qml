@@ -13,6 +13,7 @@ T.Button {
     font.weight: UiStyle.labelLargeWeight
     font.variableAxes: ({ wght: UiStyle.labelLargeWeight })
     hoverEnabled: true
+    readonly property bool animateFeedback: visible && enabled && !UiStyle.reducedMotion
     readonly property color ink: highlighted ? UiStyle.colors.onPrimary
         : checked ? UiStyle.colors.onSecondaryContainer : UiStyle.colors.onSurface
     contentItem: RowLayout {
@@ -32,24 +33,47 @@ T.Button {
         readonly property real pillRadius: Math.min(width, height) / 2
         readonly property real pressedRadius: Math.min(pillRadius,
             height >= UiStyle.primaryButtonHeight ? UiStyle.radiusMd : UiStyle.radiusSm)
+        readonly property real selectedRadius: Math.min(pillRadius, UiStyle.radiusLg)
         property real pressProgress: control.down ? 1 : 0
+        property real selectionProgress: control.checked ? 1 : 0
         radius: {
-            const progress = UiStyle.reducedMotion ? (control.down ? 1 : 0) : pressProgress
-            return pillRadius + progress * (pressedRadius - pillRadius)
+            const selection = control.animateFeedback ? selectionProgress : (control.checked ? 1 : 0)
+            const press = control.animateFeedback ? pressProgress : (control.down ? 1 : 0)
+            const rest = pillRadius + selection * (selectedRadius - pillRadius)
+            return Math.max(0, Math.min(pillRadius, rest + press * (pressedRadius - rest)))
         }
         Behavior on pressProgress {
-            enabled: !UiStyle.reducedMotion && control.visible
-            NumberAnimation { duration: UiStyle.pressDuration; easing.type: Easing.OutCubic }
+            enabled: control.animateFeedback
+            NumberAnimation {
+                duration: UiStyle.pressDuration
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: UiStyle.fastSpatial
+            }
+        }
+        Behavior on selectionProgress {
+            enabled: control.animateFeedback
+            NumberAnimation {
+                duration: UiStyle.selectionDuration
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: UiStyle.fastSpatial
+            }
         }
         color: control.highlighted ? UiStyle.colors.primary : control.checked ? UiStyle.colors.secondaryContainer : control.flat ? "transparent" : UiStyle.colors.surfaceContainerHigh
         opacity: control.enabled ? 1 : 0.45
         border.width: control.visualFocus ? 2 : 0
         border.color: control.highlighted ? UiStyle.colors.onPrimary : UiStyle.colors.primary
         Rectangle {
+            readonly property real layerOpacity: control.down ? 0.12 : control.hovered ? 0.08 : 0
+            property real animatedOpacity: layerOpacity
             anchors.fill: parent; radius: shape.radius; color: control.ink
-            opacity: control.down ? 0.12 : control.hovered ? 0.08 : 0
-            Behavior on opacity {
-                NumberAnimation { duration: control.down ? UiStyle.pressDuration : UiStyle.hoverDuration }
+            opacity: control.animateFeedback ? animatedOpacity : layerOpacity
+            Behavior on animatedOpacity {
+                enabled: control.animateFeedback
+                NumberAnimation {
+                    duration: control.down ? UiStyle.pressDuration : UiStyle.hoverDuration
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: UiStyle.fastEffects
+                }
             }
         }
     }

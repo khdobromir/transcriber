@@ -115,7 +115,7 @@ transcribe --list-languages
 - **GUI:** adaptive transcription workspace with an expanding reader, history,
   Russian and English languages, and preserved reading position when recognition stops.
   Material 3 light and dark themes offer four color schemes, wallpaper or image
-  palettes, and reduced motion.
+  palettes, and control animation with a reduced-motion mode.
 
 ## Local processing and data
 

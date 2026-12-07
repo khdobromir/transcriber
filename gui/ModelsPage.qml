@@ -54,7 +54,7 @@ import Transcribe
                     }
                     UiButton { text: qsTr("Сохранить резервную копию и восстановить"); visible: modelScroll.backend.modelCanRecover; enabled: !modelScroll.backend.active; onClicked: modelScroll.backend.recoverModel() }
                     Label { text: qsTr("Резервная копия: %1").arg(modelScroll.backend.modelBackupPath); visible: modelScroll.backend.modelBackupPath.length > 0; textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere; Layout.fillWidth: true }
-                    UiProgress { visible: modelScroll.backend.modelBusy; Layout.fillWidth: true; indeterminate: modelScroll.backend.modelProgress < 0; value: modelScroll.backend.modelProgress; Accessible.name: qsTr("Загрузка модели") }
+                    UiProgress { animated: false; visible: modelScroll.backend.modelBusy; Layout.fillWidth: true; indeterminate: modelScroll.backend.modelProgress < 0; value: modelScroll.backend.modelProgress; Accessible.name: qsTr("Загрузка модели") }
                     UiButton { text: qsTr("Отменить операцию с моделью"); visible: modelScroll.backend.modelBusy; onClicked: modelScroll.backend.cancel() }
                     Label { text: qsTr("Каталог данных: %1").arg(modelScroll.backend.appHome); textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere; Layout.fillWidth: true; opacity: 0.7 }
                     Label { text: qsTr("Перед использованием файл проверяется по SHA-256. Для работы с локальными записями после установки моделей интернет не нужен."); wrapMode: Text.WordWrap; Layout.fillWidth: true }

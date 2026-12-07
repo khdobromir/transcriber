@@ -71,13 +71,21 @@ history selection are independent.
 
 | Component | Implementation and state coverage |
 | --- | --- |
-| Button / navigation | Qt Quick Templates, semantic fill/ink, hover, press shape, checked, disabled, focus. Reduced motion uses immediate press shapes |
+| Button / navigation | Qt Quick Templates, semantic fill/ink, bounded press and selection shapes, hover state layer, disabled and focus |
 | Text field / transcript | Templates, outlined/container surface, selection and focus; no floating-label animation |
-| Checkbox / switch | Templates, semantic indicator; switch movement respects reduced motion |
+| Checkbox / switch | Templates, bounded indicator size and switch thumb movement with native drag tracking |
 | Combo / spin box | Templates with public popup/delegate/indicator APIs; no Material private helpers |
 | List item | Public ItemDelegate content/background; semantic hover, selection and focus |
 | Dialog / card | Public Dialog/Pane with semantic surfaces; dialog enter/exit transitions disabled |
-| Progress | Template with semantic track; reduced motion uses a static indeterminate mark plus status text |
+| Progress | Rounded linear active segment, separated track and determinate stop mark. The shell represents the active operation with motion. Its duplicate indicators in task and model details show the same state statically |
+
+Controls use Material's fast spatial and effects curves with the desktop timings
+in DESIGN.md. Spatial feedback is bounded to the control and does not change hit
+areas. State layers use the current palette without interpolating semantic color
+pairs. Reduced motion applies final geometry and state layers immediately.
+Indeterminate progress sweeps only while visible, including stopping in a
+minimized window. Reduced motion displays a centered mark for unknown progress.
+Determinate progress moves only when the reported value changes.
 
 `ComponentGallery.qml` and the GUI tests exercise normal, hover, press, focus,
 selection, disabled and reduced-motion states in both themes. Decoration opacity

@@ -254,7 +254,7 @@ ScrollView {
                     }
                     Label { text: qsTr("Предупреждение задачи: %1").arg(page.backend.warning); visible: page.backend.warning.length > 0; wrapMode: Text.WordWrap; Layout.fillWidth: true; textFormat: Text.PlainText }
                     Label { objectName: "taskOpenError"; text: page.backend.taskOpenError; visible: text.length > 0; wrapMode: Text.WordWrap; Layout.fillWidth: true; textFormat: Text.PlainText }
-                    UiProgress { Layout.fillWidth: true; indeterminate: page.backend.progress < 0; value: page.backend.progress; visible: page.backend.busy; Accessible.name: qsTr("Прогресс распознавания") }
+                    UiProgress { animated: false; Layout.fillWidth: true; indeterminate: page.backend.progress < 0; value: page.backend.progress; visible: page.backend.busy; Accessible.name: qsTr("Прогресс распознавания") }
                     Label { text: page.backend.eta; visible: text.length > 0 && page.backend.busy }
                     Flow {
                         visible: page.backend.canRetry || page.backend.taskResultDirectory.length > 0

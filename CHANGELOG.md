@@ -11,6 +11,8 @@
   larger start button and a transcript reader that expands in the two-column layout.
 - Embed Roboto Flex and the navigation's Material Symbols Rounded icons.
   Add persistent selection of Tonal Spot, Expressive, Vibrant and Neutral palettes.
+- Add Expressive control motion and rounded linear progress with static
+  feedback in reduced-motion mode.
 
 ## v0.5.0 — 2026-11-04
 

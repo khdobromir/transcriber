@@ -32,9 +32,16 @@ QtObject {
     readonly property int buttonHeight: 44
     readonly property int primaryButtonHeight: 56
     readonly property int fieldHeight: 48
+    readonly property int progressHeight: 6
+    readonly property int progressGap: 4
+    readonly property int progressStopSize: 4
 
     readonly property bool reducedMotion: controller ? controller.reducedMotion : false
-    readonly property int duration: reducedMotion ? 0 : 160
-    readonly property int hoverDuration: reducedMotion ? 0 : 100
-    readonly property int pressDuration: reducedMotion ? 0 : 120
+    readonly property int hoverDuration: 100
+    readonly property int pressDuration: 120
+    readonly property int selectionDuration: 240
+    readonly property int progressSweepDuration: 1400
+    // Material's fast spring curves with desktop durations from DESIGN.md.
+    readonly property list<real> fastSpatial: [0.42, 1.67, 0.21, 0.90, 1, 1]
+    readonly property list<real> fastEffects: [0.31, 0.94, 0.34, 1, 1, 1]
 }
