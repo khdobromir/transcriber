@@ -32,11 +32,11 @@ jobs:
           persist-credentials: false
       - name: Build the project as a regular user
         run: |
-          bash -n install.sh scripts/*.sh
+          for script in install.sh scripts/*.sh; do bash -n "$script" || exit 1; done
           shellcheck -x install.sh scripts/*.sh
           useradd --create-home tester
           runuser -u tester -- cmake -S "$GITHUB_WORKSPACE" -B /tmp/transcribe-build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS=-Werror
-          runuser -u tester -- cmake --build /tmp/transcribe-build --parallel 2
+          runuser -u tester -- cmake --build /tmp/transcribe-build --target smoke_real --parallel 2
           install -d -o tester -g tester "$RUNNER_TEMP/real-smoke-run"
       - name: Bootstrap pinned engine and models, then transcribe
         run: |

@@ -141,7 +141,8 @@ allow offline use; import the recognition model and VAD before an offline first 
 
 **How fast is it, and how much RAM is needed?** This depends on CPU, model, recording and parallelism.
 `medium` may run slower than real time; each extra worker loads its own model.
-ETA is approximate, and names, terms and formulas in the transcript need review.
+ETA estimates the time left in recognition. Names, terms and formulas in the
+transcript need review.
 
 **Which model should I use, and what is VAD?** Start with `small`; `medium` and `turbo` offer other
 resource/quality tradeoffs on your recording. VAD detects speech regions, is enabled by default

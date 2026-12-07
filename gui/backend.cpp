@@ -346,7 +346,7 @@ void Backend::start(const QString& input, const QVariantMap& values) {
         pending_.clear();
         diagnostics_.clear();
         resetEta();
-        hello_ = terminal_ = protocolFailure_ = false;
+        protocolFailure_ = false;
         terminalCode_ = -1;
         terminalStatus_.clear();
         parser_ = transcribe::ProtocolParser{};
@@ -424,10 +424,7 @@ void Backend::readEvents() {
     } else if (exit_) finishExit();
 }
 void Backend::acceptEvent(const transcribe::ProtocolMessage& message) {
-    if (message.hello) {
-        hello_ = true;
-        return;
-    }
+    if (message.hello) return;
     const auto& event = message.event;
     const auto directory = historyPath(pathText(event.result));
     if (!directory.isEmpty() && result_ != directory) {
@@ -452,14 +449,13 @@ void Backend::acceptEvent(const transcribe::ProtocolMessage& message) {
     if (event.type == transcribe::EventType::finalizing && state_ != TaskState::cancel_requested) transition(TaskState::finalizing);
     if (event.type == transcribe::EventType::progress) {
         progress_ = event.fraction;
-        if (!terminal_ && (state_ == TaskState::running || state_ == TaskState::starting)) {
+        if (terminalStatus_.isEmpty() && (state_ == TaskState::running || state_ == TaskState::starting)) {
             etaPresentation_.observe(event.fraction, event.eta, EtaPresentation::Clock::now());
             if (!etaTimer_.isActive()) etaTimer_.start();
         }
     } else if (event.type == transcribe::EventType::warning) warning_ = event.message_i18n ? UiText(*event.message_i18n) : UiText::translated("Backend", QT_TRANSLATE_NOOP("Backend", "Диагностика backend: %1")).arg(QString::fromStdString(event.message));
     else if (event.type == transcribe::EventType::completed || event.type == transcribe::EventType::failed) {
         resetEta();
-        terminal_ = true;
         terminalStatus_ = QString::fromStdString(event.status);
         terminalCode_ = event.code;
         if (event.type == transcribe::EventType::failed) error_ = event.message_i18n ? UiText(*event.message_i18n) : UiText::translated("Backend", QT_TRANSLATE_NOOP("Backend", "Диагностика backend: %1")).arg(QString::fromStdString(event.message));
@@ -485,7 +481,7 @@ void Backend::finishExit() {
     if (!exit_) return;
     const auto [code, exitStatus] = *exit_;
     exit_.reset();
-    if (!protocolFailure_ && hello_ && terminal_ && terminalStatus_ == "completed" && terminalCode_ == 0 && code == 0 && exitStatus == QProcess::NormalExit && pending_.isEmpty()) {
+    if (!protocolFailure_ && parser_.greeted() && terminalStatus_ == "completed" && terminalCode_ == 0 && code == 0 && exitStatus == QProcess::NormalExit && pending_.isEmpty()) {
         transition(TaskState::finalizing);
         stage_ = UiText::translated("Backend", QT_TRANSLATE_NOOP("Backend", "Сохранение результата…"));
         completionGeneration_ = taskGeneration_;
@@ -497,7 +493,7 @@ void Backend::finishExit() {
         emit changed();
         return;
     }
-    const bool interrupted = !protocolFailure_ && terminal_ && terminalStatus_ == "interrupted" && terminalCode_ == code && code != 0 &&
+    const bool interrupted = !protocolFailure_ && terminalStatus_ == "interrupted" && terminalCode_ == code && code != 0 &&
                              exitStatus == QProcess::NormalExit && pending_.isEmpty();
     transition(interrupted ? TaskState::interrupted : TaskState::failed);
     if (error_.isEmpty()) error_ = UiText::translated("Backend", QT_TRANSLATE_NOOP("Backend", "Backend завершился без подтверждённого результата. Проверьте журналы."));

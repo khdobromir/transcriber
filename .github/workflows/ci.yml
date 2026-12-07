@@ -38,7 +38,7 @@ jobs:
           persist-credentials: false
       - name: Shell checks
         run: |
-          bash -n install.sh scripts/*.sh
+          for script in install.sh scripts/*.sh; do bash -n "$script" || exit 1; done
           shellcheck -x install.sh scripts/*.sh
       - name: Build as a regular user
         env:
@@ -83,7 +83,7 @@ jobs:
           persist-credentials: false
       - name: Shell checks
         run: |
-          bash -n install.sh scripts/*.sh
+          for script in install.sh scripts/*.sh; do bash -n "$script" || exit 1; done
           shellcheck -x install.sh scripts/*.sh
       - name: Build and test as a regular user
         run: |
@@ -155,7 +155,7 @@ jobs:
           persist-credentials: false
       - name: Shell checks
         run: |
-          bash -n install.sh scripts/*.sh
+          for script in install.sh scripts/*.sh; do bash -n "$script" || exit 1; done
           shellcheck -x install.sh scripts/*.sh
       - name: Build and test as a regular user
         run: |

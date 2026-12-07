@@ -33,6 +33,30 @@ if(WIN32)
 else()
     set(TRANSCRIBE_PLATFORM src/platform_linux.cpp src/process.cpp src/process_guard_linux.cpp)
 endif()
+
+# Embed preset filenames so the standalone CLI can resolve models without a runtime manifest.
+set(model_manifest "${PROJECT_SOURCE_DIR}/scripts/models.tsv")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${model_manifest}")
+foreach(selection IN ITEMS small medium turbo vad)
+    file(STRINGS "${model_manifest}" model_rows REGEX "^[ \t]*${selection}[ \t]+")
+    list(LENGTH model_rows model_count)
+    if(NOT model_count EQUAL 1 OR NOT model_rows MATCHES "^[ \t]*${selection}[ \t]+(ggml-[a-zA-Z0-9_.-]+[.]bin)[ \t]+")
+        message(FATAL_ERROR "Expected one valid filename for '${selection}' in ${model_manifest}")
+    endif()
+    set(model_${selection} "${CMAKE_MATCH_1}")
+endforeach()
+file(CONFIGURE OUTPUT model_filenames.hpp CONTENT [=[
+#pragma once
+
+namespace transcribe::model_filenames {
+inline constexpr char small[] = "@model_small@";
+inline constexpr char medium[] = "@model_medium@";
+inline constexpr char turbo[] = "@model_turbo@";
+inline constexpr char vad[] = "@model_vad@";
+}
+]=] @ONLY)
+set_property(SOURCE src/cli.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_CURRENT_BINARY_DIR}")
+
 add_library(transcribe_core STATIC ${TRANSCRIBE_PLATFORM} src/platform.cpp src/cancellation.cpp src/process_common.cpp
     src/audio.cpp src/cli.cpp src/recognition_language.cpp src/result.cpp src/progress.cpp src/media.cpp src/pipeline.cpp src/protocol.cpp)
 target_compile_features(transcribe_core PUBLIC cxx_std_23)
@@ -64,7 +88,7 @@ if(WIN32)
 endif()
 install(TARGETS transcribe RUNTIME DESTINATION bin)
 
-install(FILES scripts/models.tsv DESTINATION share/transcribe)
+install(FILES "${model_manifest}" DESTINATION share/transcribe)
 include(CTest)
 if(TRANSCRIBE_BUILD_GUI)
     if(CMAKE_VERSION VERSION_LESS 3.24)

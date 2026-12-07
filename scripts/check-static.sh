@@ -13,7 +13,9 @@ tidy="${CLANG_TIDY:-clang-tidy}"
 checker="${CPPCHECK:-cppcheck}"
 "$checker" --version
 shellcheck --version
-bash -n install.sh scripts/*.sh
+for script in install.sh scripts/*.sh; do
+  bash -n "$script"
+done
 shellcheck -x install.sh scripts/*.sh
 sh -n packaging/linux/AppRun
 shellcheck -s sh packaging/linux/AppRun

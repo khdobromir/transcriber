@@ -49,14 +49,13 @@ Progress::~Progress() { finish(); }
 void Progress::finish() {
     if (line_) { std::cout << '\n' << std::flush; line_ = false; }
 }
-void Progress::update(double fraction, size_t finished, size_t total) { // NOLINT(bugprone-easily-swappable-parameters): progress fraction followed by completed/total counts.
+void Progress::update(double fraction, size_t finished, size_t total, std::optional<double> remaining) { // NOLINT(bugprone-easily-swappable-parameters): progress fraction followed by completed/total counts.
     if (!enabled_) return;
     const auto now = Eta::Clock::now();
     const int percent = static_cast<int>(std::clamp(fraction, 0.0, 1.0) * 100);
     if (last_percent_ >= 0 && (terminal_ ? finished != total && now - last_ < std::chrono::milliseconds(200)
                                                         : percent <= last_percent_ && finished == last_finished_)) return;
     last_ = now; last_percent_ = percent; last_finished_ = finished;
-    const auto remaining = eta_.update(fraction, now);
     if (terminal_) {
         const int columns = terminal_columns();
         const auto status = std::to_string(percent) + "% | " + std::to_string(finished) + '/' + std::to_string(total) + " | " + eta_text(remaining);

@@ -25,16 +25,7 @@ Equal suite counts are not required. Real ASR, deployed packages, live services,
 optional cookies and native UI acceptance are distinct layers, not consequences
 of mock integration passing.
 
-CI builds with warnings-as-errors: GCC/Clang on Linux and native MSVC on Windows.
-GUI includes Qt 6.8.3 on both platforms and Qt 6.11.2 on Linux. Static analysis
-selects only owned src/tests/gui TUs. clang-tidy 18 receives an analyzer-only Qt
-include adjustment for LLVM #62985 (overloaded delete double-counting in system
-headers); normal compilation/other SDKs and the NewDelete checker remain intact.
-Cppcheck uses actual SDK MOC revision/helper definitions and the Qt library model.
-Registration-specific suppressions are local and explained, not global GUI exclusions.
-
-Linux sanitizer CI instruments application/tests with ASan/UBSan and enables
-LSan; the Qt SDK is not rebuilt. A sandbox ptrace restriction must be recorded
-separately from a sanitizer pass. CI retains diagnostics/configuration on failure.
-Final candidate checks must execute on their exact source and actual package;
-[older baseline results](../releases/v0.4.0/validation.md) are not new-branch evidence.
+See [CI and release evidence](README.md#ci-and-release-evidence) for the
+toolchain matrix and candidate validation, and
+[Static analysis and sanitizers](README.md#static-analysis-and-sanitizers)
+for analyzer and instrumentation details.

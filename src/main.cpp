@@ -98,7 +98,7 @@ int entry(const std::vector<std::string>& arguments) {
                 else if (event.stage == "recognize") std::cout << "[3/3] Распознавание речи (" << options.language << "), CPU, " << event.message << "...\n";
                 else if (event.stage == "split" && !event.message.empty()) std::cout << event.message << '\n';
                 else if (event.stage == "merge") std::cout << "Объединение и проверка расшифровок...\n";
-            } else if (event.type == EventType::progress) progress.update(event.fraction, event.finished, event.total);
+            } else if (event.type == EventType::progress) progress.update(event.fraction, event.finished, event.total, event.eta);
             else if (event.type == EventType::finalizing) std::cout << "Готово. Распознавание заняло " << std::fixed << std::setprecision(1) << std::stod(event.message) << " мин.\n"
                                                                     << transcribe::path_utf8(event.result) << '\n';
             else if (event.type == EventType::warning) std::cerr << "Предупреждение: " << event.message << '\n';

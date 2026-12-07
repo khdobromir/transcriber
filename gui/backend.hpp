@@ -86,7 +86,7 @@ public:
     QString taskOpenError() const { return taskOpenError_; }
     QString historyError() const { return historyError_; }
     bool canRetry() const { return !active() && !lastInput_.isEmpty() && (state_ == TaskState::failed || state_ == TaskState::interrupted); }
-    bool canCancel() const { return busy() && state_ != TaskState::cancel_requested && !terminal_; }
+    bool canCancel() const { return busy() && state_ != TaskState::cancel_requested && terminalStatus_.isEmpty(); }
     QString stage() const { return stage_; }
     QString error() const { return error_; }
     QString resultDirectory() const { return selected_; }
@@ -138,14 +138,14 @@ private:
     bool transcriptTail_ = false;
     QVariantMap lastValues_;
     TaskState state_ = TaskState::idle;
-    bool hello_ = false, terminal_ = false, protocolFailure_ = false, historyDirty_ = false, previewDirty_ = false, followingTask_ = true, closing_ = false;
+    bool protocolFailure_ = false, historyDirty_ = false, previewDirty_ = false, followingTask_ = true, closing_ = false;
     bool previewOutstanding_ = false, historyOutstanding_ = false;
     quint64 taskGeneration_ = 0, selectionGeneration_ = 0, previewGeneration_ = 0, historyGeneration_ = 0, historyReadGeneration_ = 0, completionGeneration_ = 0;
     Cancel previewCancel_, historyCancel_, completionCancel_;
     Readers readers_;
     double progress_ = -1;
     QByteArray pending_, diagnostics_;
-    QString terminalStatus_;
+    QString terminalStatus_; // Set when the GUI handles the validated terminal event.
     int terminalCode_ = -1;
     QProcess process_;
     QTimer previewTimer_, cancelTimer_, etaTimer_;

@@ -68,8 +68,9 @@ Readers/Workers hooks and barriers, not a second production orchestration layer.
 
 Standard Controls support keyboard interaction: Ctrl+O, Ctrl+Enter, Ctrl+Q and F5.
 Native dialogs return focus. Task/model errors remain selectable within bounded
-ScrollViews; paths, transcript and history messages use plain text. Minimum window
-size is 720×600 and export actions wrap.
+ScrollViews. Paths, transcript and history messages use plain text. Export actions
+wrap. See the [layout policy](../gui/material-you.md#layout-and-component-policy)
+for the minimum client size.
 
 [Controller tests](../../tests/test_gui.cpp) and [QML tests](../../tests/test_qml.cpp)
 cover guards, preflight, FailedToStart/retry, A→B→A selection, stale scans, worker
