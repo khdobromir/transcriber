@@ -6,6 +6,8 @@ import Transcribe
 T.Button {
     id: control
     property int symbol: -1
+    property bool joinLeft: false
+    property bool joinRight: false
     implicitWidth: Math.max(48, contentItem.implicitWidth + 2 * UiStyle.spaceLg)
     implicitHeight: UiStyle.buttonHeight
     padding: UiStyle.spaceMd
@@ -33,15 +35,22 @@ T.Button {
         readonly property real pillRadius: Math.min(width, height) / 2
         readonly property real pressedRadius: Math.min(pillRadius,
             height >= UiStyle.primaryButtonHeight ? UiStyle.radiusMd : UiStyle.radiusSm)
-        readonly property real selectedRadius: Math.min(pillRadius, UiStyle.radiusLg)
+        readonly property bool connected: control.joinLeft || control.joinRight
+        readonly property real selectedRadius: connected ? pillRadius : Math.min(pillRadius, UiStyle.radiusLg)
+        readonly property real innerRadius: connected ? radiusFor(Math.min(pillRadius, UiStyle.radiusSm)) : radius
         property real pressProgress: control.down ? 1 : 0
         property real selectionProgress: control.checked ? 1 : 0
-        radius: {
+        function radiusFor(corner: real): real {
             const selection = control.animateFeedback ? selectionProgress : (control.checked ? 1 : 0)
             const press = control.animateFeedback ? pressProgress : (control.down ? 1 : 0)
-            const rest = pillRadius + selection * (selectedRadius - pillRadius)
+            const rest = corner + selection * (selectedRadius - corner)
             return Math.max(0, Math.min(pillRadius, rest + press * (pressedRadius - rest)))
         }
+        radius: radiusFor(pillRadius)
+        topLeftRadius: control.joinLeft ? innerRadius : radius
+        bottomLeftRadius: topLeftRadius
+        topRightRadius: control.joinRight ? innerRadius : radius
+        bottomRightRadius: topRightRadius
         Behavior on pressProgress {
             enabled: control.animateFeedback
             NumberAnimation {
@@ -66,6 +75,10 @@ T.Button {
             readonly property real layerOpacity: control.down ? 0.12 : control.hovered ? 0.08 : 0
             property real animatedOpacity: layerOpacity
             anchors.fill: parent; radius: shape.radius; color: control.ink
+            topLeftRadius: shape.topLeftRadius
+            bottomLeftRadius: shape.bottomLeftRadius
+            topRightRadius: shape.topRightRadius
+            bottomRightRadius: shape.bottomRightRadius
             opacity: control.animateFeedback ? animatedOpacity : layerOpacity
             Behavior on animatedOpacity {
                 enabled: control.animateFeedback

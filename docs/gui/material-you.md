@@ -72,6 +72,7 @@ history selection are independent.
 | Component | Implementation and state coverage |
 | --- | --- |
 | Button / navigation | Qt Quick Templates, semantic fill/ink, bounded press and selection shapes, hover state layer, disabled and focus |
+| Connected choice group | Model and appearance mode use exclusive, radio-accessible buttons with a 2-pixel gap. Tab enters at the selected option, arrows select adjacent options, and Home/End select the extremes. Shape transitions preserve all button widths |
 | Text field / transcript | Templates, outlined/container surface, selection and focus; no floating-label animation |
 | Checkbox / switch | Templates, bounded indicator size and switch thumb movement with native drag tracking |
 | Combo / spin box | Templates with public popup/delegate/indicator APIs; no Material private helpers |
@@ -85,7 +86,8 @@ areas. State layers use the current palette without interpolating semantic color
 pairs. Reduced motion applies final geometry and state layers immediately.
 Indeterminate progress sweeps only while visible, including stopping in a
 minimized window. Reduced motion displays a centered mark for unknown progress.
-Determinate progress moves only when the reported value changes.
+Determinate progress moves only when the reported value changes. The flat
+indicator uses rectangles so a CPU transcription can share the window with it.
 
 `ComponentGallery.qml` and the GUI tests exercise normal, hover, press, focus,
 selection, disabled and reduced-motion states in both themes. Decoration opacity
@@ -98,6 +100,8 @@ validate the English catalog. Test targets include `test_theme`, `test_qml`, and
 the existing controller, process, translation and real-speech suites. The
 `TRANSCRIBE_GUI_VISUAL_DIRECTORY` variable saves reproducible component/page
 screenshots using synthetic input.
+Set `TRANSCRIBE_GUI_MOTION_DIRECTORY` for `gui_qml_materialComponentStates` to
+record numbered frames from the live component gallery for a short clip.
 
 MSVC builds retain compiled QML bytecode and use Qt's public `--only-bytecode`
 cache-generator option. Qt 6.8's script-to-C++ output otherwise triggers C4702

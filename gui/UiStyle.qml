@@ -32,6 +32,7 @@ QtObject {
     readonly property int buttonHeight: 44
     readonly property int primaryButtonHeight: 56
     readonly property int fieldHeight: 48
+    readonly property int connectedGap: 2
     readonly property int progressHeight: 6
     readonly property int progressGap: 4
     readonly property int progressStopSize: 4

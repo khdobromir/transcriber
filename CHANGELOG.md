@@ -13,6 +13,7 @@
   Add persistent selection of Tonal Spot, Expressive, Vibrant and Neutral palettes.
 - Add Expressive control motion and rounded linear progress with static
   feedback in reduced-motion mode.
+- Use keyboard-accessible connected buttons to select the model and appearance mode.
 
 ## v0.5.0 — 2026-11-04
 

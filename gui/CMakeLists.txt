@@ -42,7 +42,7 @@ set_target_properties(transcribe-gui PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAK
 qt_add_qml_module(transcribe-gui URI Transcribe.App VERSION 1.0
     OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Transcribe/App"
     IMPORT_PATH "${CMAKE_CURRENT_BINARY_DIR}"
-    QML_FILES Main.qml ComponentGallery.qml TranscriptionPage.qml TranscriptView.qml HistoryPage.qml ModelsPage.qml AppearancePage.qml UiButton.qml UiField.qml UiTextArea.qml UiCheck.qml UiSwitch.qml UiCombo.qml UiSpin.qml UiCard.qml UiProgress.qml UiIcon.qml UiStatus.qml)
+    QML_FILES Main.qml ComponentGallery.qml TranscriptionPage.qml TranscriptView.qml HistoryPage.qml ModelsPage.qml AppearancePage.qml UiButton.qml UiChoiceGroup.qml UiField.qml UiTextArea.qml UiCheck.qml UiSwitch.qml UiCombo.qml UiSpin.qml UiCard.qml UiProgress.qml UiIcon.qml UiStatus.qml)
 target_link_libraries(transcribe-gui PRIVATE transcribe_gui_logic transcribe_gui_logicplugin Qt6::QuickControls2)
 transcribe_warnings(transcribe-gui)
 if(WIN32)

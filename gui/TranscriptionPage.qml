@@ -178,7 +178,17 @@ ScrollView {
                         spacing: UiStyle.spaceMd
                         Layout.fillWidth: true
                         Label { text: qsTr("Модель"); Layout.fillWidth: true }
-                        UiCombo { id: modelPicker; model: ["small", "medium", "turbo"]; currentIndex: Math.max(0, ["small", "medium", "turbo"].indexOf(page.backend.draft.model)); onActivated: page.backend.setDraftValue("model", currentText); enabled: !page.backend.active; Accessible.name: qsTr("Модель распознавания") }
+                        UiChoiceGroup {
+                            id: modelPicker
+                            objectName: "modelPicker"
+                            choices: ["small", "medium", "turbo"]
+                            currentIndex: Math.max(0, choices.indexOf(page.backend.draft.model))
+                            enabled: !page.backend.active
+                            Layout.fillWidth: true
+                            Layout.maximumWidth: 300
+                            Accessible.name: qsTr("Модель распознавания")
+                            onActivated: function(index) { page.backend.setDraftValue("model", choices[index]) }
+                        }
                     }
                     Label { text: qsTr("Язык распознавания") }
                     UiButton {

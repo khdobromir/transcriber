@@ -69,13 +69,16 @@ ScrollView {
                 anchors.fill: parent; spacing: 16
                 Label { text: qsTr("Оформление и язык"); font.pixelSize: 22 }
                 Label { text: qsTr("Режим темы") }
-                UiCombo {
+                UiChoiceGroup {
+                    id: modePicker
                     objectName: "themeModePicker"
+                    readonly property list<string> modes: ["system", "light", "dark"]
+                    choices: [qsTr("Системный"), qsTr("Светлый"), qsTr("Тёмный")]
+                    currentIndex: Math.max(0, modes.indexOf(page.backend.theme.mode))
                     Layout.fillWidth: true
-                    model: [qsTr("Системный"), qsTr("Светлый"), qsTr("Тёмный")]
-                    currentIndex: Math.max(0, ["system", "light", "dark"].indexOf(page.backend.theme.mode))
-                    onActivated: page.backend.theme.mode = ["system", "light", "dark"][currentIndex]
+                    Layout.maximumWidth: 420
                     Accessible.name: qsTr("Режим темы")
+                    onActivated: function(index) { page.backend.theme.mode = modes[index] }
                 }
                 Label { text: qsTr("Цветовая схема") }
                 UiCombo {

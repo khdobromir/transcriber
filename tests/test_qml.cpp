@@ -16,6 +16,7 @@
 #include <QRawFont>
 #include <QScopeGuard>
 #include <QtQml/qqmlextensionplugin.h>
+#include <algorithm>
 #include <cmath>
 
 // NOLINTNEXTLINE(bugprone-throwing-static-initialization): Qt requires this generated registration before QML engine startup.
@@ -144,6 +145,7 @@ private slots:
     void materialComponentStates() {
         QTemporaryDir temp;
         Backend backend({"missing", temp.path() + "/settings.ini", temp.path() + "/data"});
+        backend.theme()->setCustomColor(QColor("#6750a4"));
         QQmlApplicationEngine engine;
         engine.setInitialProperties({{"backend", QVariant::fromValue(&backend)}});
         engine.load(QUrl::fromLocalFile(QFileInfo(GUI_QML_SOURCE).absolutePath() + "/ComponentGallery.qml"));
@@ -233,6 +235,43 @@ private slots:
         progress->setProperty("indeterminate", false);
         QCOMPARE(indicator->x(), 0.0);
         QCOMPARE(indicator->width(), progress->width() / 4);
+
+        const auto frames = qEnvironmentVariable("TRANSCRIBE_GUI_MOTION_DIRECTORY");
+        if (!frames.isEmpty()) {
+            QVERIFY(QDir().mkpath(frames));
+            int frame = 0;
+            const auto record = [&](int count) {
+                for (int i = 0; i < count; ++i) {
+                    QTest::qWait(42);
+                    const auto name = QString("/%1.bmp").arg(frame++, 4, 10, QChar('0'));
+                    if (!window->grabWindow().save(frames + name)) return false;
+                }
+                return true;
+            };
+            const auto point = button->mapToScene(QPointF(button->width() / 2, button->height() / 2)).toPoint();
+            backend.theme()->setMode("light");
+            backend.theme()->setReducedMotion(false);
+            progress->setProperty("indeterminate", true);
+            QTest::mouseMove(window, point);
+            QVERIFY(record(10));
+            QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, point);
+            QVERIFY(record(10));
+            QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, point);
+            QVERIFY(record(10));
+            auto* choices = window->findChild<QQuickItem*>("probeChoices");
+            QVERIFY(choices);
+            const auto options = choices->childItems();
+            const auto current = std::find_if(options.begin(), options.end(), [](const auto* item) { return item->property("checked").toBool(); });
+            QVERIFY(current != options.end());
+            (*current)->forceActiveFocus();
+            QTest::keyClick(window, Qt::Key_Right);
+            QVERIFY(record(16));
+            toggle->forceActiveFocus();
+            QTest::keyClick(window, Qt::Key_Space);
+            QVERIFY(record(16));
+            backend.theme()->setReducedMotion(true);
+            QVERIFY(record(14));
+        }
     }
     void appearanceSchemesPreserveState() {
         QTemporaryDir temp;
@@ -287,6 +326,15 @@ private slots:
         QVERIFY(!selection.isEmpty());
         nav->setProperty("currentIndex", 3);
         picker->forceActiveFocus();
+        QTRY_VERIFY(picker->hasActiveFocus());
+        auto* modes = window->findChild<QQuickItem*>("themeModePicker");
+        QVERIFY(modes);
+        QTest::keyClick(window, Qt::Key_Backtab);
+        QTRY_VERIFY(modes->isAncestorOf(window->activeFocusItem()));
+        QCOMPARE(backend.theme()->mode(), QString("system"));
+        QTest::keyClick(window, Qt::Key_Right);
+        QCOMPARE(backend.theme()->mode(), QString("light"));
+        QTest::keyClick(window, Qt::Key_Tab);
         QTRY_VERIFY(picker->hasActiveFocus());
         QTest::keyClick(window, Qt::Key_Down);
         QTRY_COMPARE(backend.theme()->scheme(), QString("expressive"));
@@ -381,6 +429,7 @@ private slots:
         QCOMPARE(source->property("text").toString(), QString("Лекция %1 😀"));
     }
     void windowLoadsAndKeyboardFocusWorks() {
+        QTest::failOnWarning("QQuickItem: Cannot set activeFocusOnTab to false once item is the active focus item.");
         QTemporaryDir temp;
         QSettings settings(temp.path() + "/settings.ini", QSettings::IniFormat);
         settings.setValue("output", temp.path() + "/results");
@@ -402,6 +451,33 @@ private slots:
         QVERIFY(window->activeFocusItem() != source);
         QTest::keyClick(window, Qt::Key_Backtab);
         QTRY_VERIFY(source->hasActiveFocus());
+        auto* models = window->findChild<QQuickItem*>("modelPicker");
+        QVERIFY(models);
+        QTest::keyClick(window, Qt::Key_Tab);
+        QTest::keyClick(window, Qt::Key_Tab);
+        QTRY_VERIFY(models == window->activeFocusItem() || models->isAncestorOf(window->activeFocusItem()));
+        QCOMPARE(backend.draft().value("model").toString(), QString("medium"));
+        auto* medium = window->activeFocusItem();
+        const auto mediumWidth = medium->width();
+        QTest::keyClick(window, Qt::Key_Right);
+        QTRY_COMPARE_WITH_TIMEOUT(backend.draft().value("model").toString(), QString("turbo"), 500);
+        QVERIFY(window->activeFocusItem()->property("checked").toBool());
+        QVERIFY(!medium->property("checked").toBool());
+        QCOMPARE(medium->width(), mediumWidth);
+        QTest::keyClick(window, Qt::Key_Right);
+        QCOMPARE(backend.draft().value("model").toString(), QString("small"));
+        QTest::keyClick(window, Qt::Key_End);
+        QCOMPARE(backend.draft().value("model").toString(), QString("turbo"));
+        QTest::keyClick(window, Qt::Key_Home);
+        QCOMPARE(backend.draft().value("model").toString(), QString("small"));
+        QTest::keyClick(window, Qt::Key_Tab);
+        QTRY_VERIFY(window->activeFocusItem() && window->activeFocusItem()->objectName() == "recognitionLanguagePicker");
+        QTest::keyClick(window, Qt::Key_Backtab);
+        QVERIFY(models->isAncestorOf(window->activeFocusItem()));
+        QCOMPARE(window->activeFocusItem()->property("text").toString(), QString("small"));
+        const auto mediumPoint = medium->mapToScene(QPointF(mediumWidth / 2, medium->height() / 2)).toPoint();
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, mediumPoint);
+        QCOMPARE(backend.draft().value("model").toString(), QString("medium"));
         backend.history()->replace({{"<b>Лекция 😀</b>", "interrupted", "medium", temp.path(), "2026-10-04", true}});
         auto* tabs = window->findChild<QQuickItem*>("navigationTabs");
         QVERIFY(tabs);
