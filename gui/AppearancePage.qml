@@ -248,7 +248,7 @@ ScrollView {
                         { id: "vibrant", label: qsTr("Яркая") },
                         { id: "neutral", label: qsTr("Нейтральная") }
                     ]
-                    currentValue: page.backend.theme.scheme
+                    currentIndex: model.findIndex(option => option.id === page.backend.theme.scheme)
                     Layout.fillWidth: true
                     Layout.maximumWidth: 420
                     Accessible.name: qsTr("Цветовая схема")
