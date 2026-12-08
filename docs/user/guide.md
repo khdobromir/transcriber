@@ -10,11 +10,6 @@ the [v0.5.0 quick start](quick-start.md#verify-and-launch).
 Supply one local audio/video file or one plain HTTP(S) URL. Conversion uses
 FFmpeg; URLs use yt-dlp and depend on the site's current extractor/access rules.
 Only use material you are authorized to process. Live streams are rejected.
-The v0.5.0 GUI supports **Автоматически / Automatic**, **Русский**
-and **English** under **Settings / Настройки**. Automatic chooses Russian for a
-Russian system and English otherwise; explicit selection is saved. Switching is
-immediate and preserves the current task, inputs, downloads and results. Native
-OS dialogs may use the system language.
 
 In current builds, use **Recognition language** on **Transcription** or
 `--language CODE` in the CLI. The picker searches codes and both English and
@@ -82,6 +77,23 @@ in the advanced controls. Older manifests without a language fall back to Russia
 See the [CLI reference](cli.md) for the recorded language fields.
 Keyboard shortcuts: Ctrl+O opens input, Ctrl+Enter starts, Ctrl+Q closes, F5
 refreshes history. Native export opening needs an associated OS application.
+
+## Appearance and language
+
+In the current GUI, open **Settings** to choose a palette from the desktop
+wallpaper, a local picture, a preset or a custom HEX color. Wallpaper palettes
+are available on Windows and Omarchy. The preview updates as you make changes,
+and image processing stays on your device.
+
+Under **Appearance and language**, choose a **Theme mode** (System, Light or
+Dark) and a **Color scheme** (Tonal Spot, Expressive, Vibrant or Neutral).
+These settings are independent of the palette source. Enable **Reduce motion**
+to limit animation. The default is System mode, Tonal Spot and desktop wallpaper.
+
+**Interface language** offers Automatic, Русский and English. Automatic chooses
+Russian on Russian systems and English otherwise. These preferences take effect
+immediately, preserve the current task and inputs, and are saved between
+launches. Native OS dialogs may use the system language.
 
 ## Data and upgrades
 
