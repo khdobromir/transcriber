@@ -83,7 +83,15 @@ private slots:
     }
     void responsiveNavigationAndThemePreserveDraft() {
         QTemporaryDir temp;
-        Backend backend({"missing", temp.path() + "/settings.ini", temp.path() + "/data"});
+        const auto firstResult = temp.filePath("seminar");
+        const auto secondResult = temp.filePath("interview");
+        Backend::Readers readers;
+        readers.history = [&](const auto&, const auto&, const auto&, const auto&) {
+            return QVector<HistoryRow>{{"Семинар о городской среде", "completed", "medium", firstResult, "2026-12-07T14:30:00"},
+                                       {"Перемещённая запись", "completed", "small", temp.filePath("moved"), {}, false},
+                                       {"Interview — Étude на двух языках", "interrupted", "turbo", secondResult, "2026-12-05T12:00:00"}};
+        };
+        Backend backend({"missing", temp.path() + "/settings.ini", temp.path() + "/data"}, std::move(readers));
         backend.initializeLanguage();
         QQmlApplicationEngine engine;
         QStringList warnings;
@@ -101,10 +109,37 @@ private slots:
         QVERIFY(source && reader);
         auto* navigation = window->findChild<QQuickItem*>("navigationTabs");
         QVERIFY(navigation);
+        window->resize(720, 420);
+        QTRY_COMPARE(backend.history()->rowCount(), 3);
+        navigation->setProperty("currentIndex", 1);
+        auto* history = window->findChild<QQuickItem*>("historyList");
+        QVERIFY(history);
+        history->forceActiveFocus();
+        QTRY_VERIFY(history->hasActiveFocus());
+        QCOMPARE(history->property("currentIndex").toInt(), 0);
+        QTest::keyClick(window, Qt::Key_Down);
+        QCOMPARE(history->property("currentIndex").toInt(), 1);
+        QTest::keyClick(window, Qt::Key_Return);
+        QVERIFY(backend.resultDirectory().isEmpty());
+        QTest::keyClick(window, Qt::Key_Down);
+        QCOMPARE(history->property("currentIndex").toInt(), 2);
+        QTest::keyClick(window, Qt::Key_Return);
+        QCOMPARE(backend.resultDirectory(), secondResult);
+        QCOMPARE(navigation->property("currentIndex").toInt(), 0);
+        QTRY_VERIFY(window->activeFocusItem() && window->activeFocusItem()->objectName() == "transcriptText");
+        QTRY_VERIFY(reader->mapToScene(QPointF{}).y() < window->height());
+        const auto artifact = qEnvironmentVariable("TRANSCRIBE_GUI_VISUAL_DIRECTORY");
+        if (!artifact.isEmpty()) {
+            window->resize(1120, 780);
+            navigation->setProperty("currentIndex", 1);
+            QTest::qWait(20);
+            QVERIFY(QDir().mkpath(artifact));
+            QVERIFY(window->grabWindow().save(artifact + "/history-selection.png"));
+        }
+        backend.viewResult({});
         source->setProperty("text", QString("Draft лекция 😀"));
         QCOMPARE(backend.draft().value("source").toString(), QString("Draft лекция 😀"));
         backend.setDraftValue("output", QStringLiteral("Transcriptions"));
-        const auto artifact = qEnvironmentVariable("TRANSCRIBE_GUI_VISUAL_DIRECTORY");
         for (const auto* language : {"ru", "en"}) {
             backend.language()->setSelection(language);
             for (const auto* mode : {"light", "dark"}) {

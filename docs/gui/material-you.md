@@ -59,6 +59,8 @@ Unknown mode falls back to dark. Explicit light/dark overrides detection.
 The application font is Roboto Flex with system glyph fallback. Navigation
 uses the four embedded Material Symbols Rounded glyphs. Both resources are
 available offline. See [font provenance and licenses](../../third_party/README.md#gui-fonts).
+The selectable transcript uses 16 logical pixels and Qt's text line metrics.
+It has no fixed 26-pixel line box.
 
 The supported minimum client area is 720 × 420 logical pixels. All pages scroll.
 Navigation switches between 80-pixel icons and a 216-pixel labeled rail at window
@@ -69,6 +71,22 @@ and the transcript reader expands into the remaining width and height. Active
 operation progress and cancellation stay in the shell. The source, result and
 history selection are independent.
 
+History rows show the result title, status, model and a date formatted for the
+interface language. Arrow keys move the focus outline through the list. Enter
+or Space opens an available result. The viewed result keeps its tonal selection
+and checkmark when focus moves elsewhere. Opening a result focuses the reader
+and brings it into view in the single-column layout. Results are ordered
+chronologically.
+
+Models identifies the selected preset and groups installation, verification and
+recovery feedback with the download and import actions. The text describes the
+latest model operation. There is no background hash scan or per-preset verified
+badge. The shell provides the model cancel action.
+
+Settings previews the live palette with a reading surface, a primary action
+sample, a selected state and a status sample. The samples are static UI with no
+task actions. The preview wraps below the source controls in the compact layout.
+
 | Component | Implementation and state coverage |
 | --- | --- |
 | Button / navigation | Qt Quick Templates, semantic fill/ink, bounded press and selection shapes, hover state layer, disabled and focus |
@@ -76,14 +94,17 @@ history selection are independent.
 | Text field / transcript | Templates, outlined/container surface, selection and focus; no floating-label animation |
 | Checkbox / switch | Templates, bounded indicator size and switch thumb movement with native drag tracking |
 | Combo / spin box | Templates with public popup/delegate/indicator APIs; no Material private helpers |
-| List item | Public ItemDelegate content/background; semantic hover, selection and focus |
+| History row | Public ListView and ItemDelegate; semantic hover and press layers, persistent tonal selection and a separate focus outline |
 | Dialog / card | Public Dialog/Pane with semantic surfaces; dialog enter/exit transitions disabled |
 | Progress | Rounded linear active segment, separated track and determinate stop mark. The shell represents the active operation with motion. Its duplicate indicators in task and model details show the same state statically |
 
 Controls use Material's fast spatial and effects curves with the desktop timings
 in DESIGN.md. Spatial feedback is bounded to the control and does not change hit
 areas. State layers use the current palette without interpolating semantic color
-pairs. Reduced motion applies final geometry and state layers immediately.
+pairs. The advanced disclosure uses a short translation after opening, so layout
+and focus settle immediately. Reduced motion applies final geometry and state
+layers immediately. Page, dialog and palette changes are immediate. This keeps
+focus handoff and contrast independent of full-surface transitions.
 Indeterminate progress sweeps only while visible, including stopping in a
 minimized window. Reduced motion displays a centered mark for unknown progress.
 Determinate progress moves only when the reported value changes. The flat

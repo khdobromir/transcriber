@@ -15,6 +15,7 @@ ColumnLayout {
     property bool displayingTail: false
     spacing: UiStyle.spaceMd
 
+    function focusEditor(): void { editor.forceActiveFocus() }
     function positionAfterLayout(): void {
         positioning = true
         const generation = ++revision

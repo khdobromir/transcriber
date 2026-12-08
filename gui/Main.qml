@@ -123,7 +123,13 @@ ApplicationWindow {
                 Layout.fillWidth: true; Layout.fillHeight: true
                 // Keep pages mounted so scroll and selection survive navigation.
                 TranscriptionPage { id: transcription; backend: window.backend }
-                HistoryPage { backend: window.backend; onOpenTranscript: navigation.currentIndex = 0 }
+                HistoryPage {
+                    backend: window.backend
+                    onOpenTranscript: {
+                        navigation.currentIndex = 0
+                        Qt.callLater(transcription.revealSelectedResult)
+                    }
+                }
                 ModelsPage { backend: window.backend }
                 AppearancePage { backend: window.backend }
             }

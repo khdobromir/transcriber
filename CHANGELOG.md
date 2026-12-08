@@ -14,6 +14,8 @@
 - Add Expressive control motion and rounded linear progress with static
   feedback in reduced-motion mode.
 - Use keyboard-accessible connected buttons to select the model and appearance mode.
+- Refine History row focus and selection, group model installation feedback, and
+  show a live palette preview in Settings.
 
 ## v0.5.0 — 2026-11-04
 

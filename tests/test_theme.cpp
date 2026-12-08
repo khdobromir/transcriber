@@ -52,7 +52,14 @@ private slots:
                 QVERIFY(contrast(roles.value("outline").value<QColor>(), roles.value("surface").value<QColor>()) >= 3.0);
                 QVERIFY(contrast(roles.value("outline").value<QColor>(), roles.value("surfaceContainerLow").value<QColor>()) >= 3.0);
                 QVERIFY(contrast(roles.value("primary").value<QColor>(), roles.value("surfaceContainer").value<QColor>()) >= 3.0);
+                QVERIFY(contrast(roles.value("primary").value<QColor>(), roles.value("secondaryContainer").value<QColor>()) >= 3.0);
                 QVERIFY(contrast(roles.value("onSurfaceVariant").value<QColor>(), roles.value("surface").value<QColor>()) >= 4.5);
+                const auto row = roles.value("surfaceContainer").value<QColor>();
+                const auto rowInk = roles.value("onSurface").value<QColor>();
+                const auto metadata = roles.value("onSurfaceVariant").value<QColor>();
+                for (const float opacity : {0.0F, 0.08F, 0.12F}) {
+                    QVERIFY2(contrast(stateLayer(row, rowInk, opacity), metadata) >= 4.5, seed);
+                }
                 for (const auto& pair : {std::pair{"primary", "onPrimary"},
                                          std::pair{"secondaryContainer", "onSecondaryContainer"},
                                          std::pair{"surfaceContainerHigh", "onSurface"},

@@ -18,6 +18,13 @@ ScrollView {
     contentWidth: availableWidth
     contentHeight: workspace.height
     function chooseSource(): void { inputDialog.open() }
+    function revealSelectedResult(): void {
+        if (!visible) return
+        const viewport = contentItem as Flickable
+        if (!twoPane && viewport)
+            viewport.contentY = Math.min(resultPanel.y, Math.max(0, viewport.contentHeight - viewport.height))
+        transcript.focusEditor()
+    }
     function runTask(): void {
         if (backend.active || recognitionDialog.opened || source.text.trim().length === 0) return
         backend.start(source.text.trim(), {
@@ -207,12 +214,37 @@ ScrollView {
                         UiField { id: outputPath; text: page.backend.draft.output; onTextChanged: page.backend.setDraftValue("output", text); Layout.fillWidth: true; enabled: !page.backend.active; Accessible.name: qsTr("Каталог результатов") }
                         UiButton { text: "…"; enabled: !page.backend.active; Accessible.name: qsTr("Выбрать каталог результатов"); onClicked: outputDialog.open() }
                     }
-                    UiCheck { id: advanced; text: qsTr("Расширенные настройки") }
+                    UiCheck {
+                        id: advanced
+                        text: qsTr("Расширенные настройки")
+                        onToggled: {
+                            if (checked && !UiStyle.reducedMotion) revealAdvanced.restart()
+                            else revealAdvanced.complete()
+                        }
+                    }
                     GridLayout {
                         visible: advanced.checked
                         columns: 1
                         enabled: !page.backend.active
                         Layout.fillWidth: true
+                        transform: Translate { id: advancedOffset }
+                        onVisibleChanged: if (!visible) revealAdvanced.complete()
+                        NumberAnimation {
+                            id: revealAdvanced
+                            target: advancedOffset
+                            property: "y"
+                            from: -UiStyle.spaceXs
+                            to: 0
+                            duration: UiStyle.selectionDuration
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: UiStyle.fastSpatial
+                        }
+                        Connections {
+                            target: UiStyle
+                            function onReducedMotionChanged(): void {
+                                if (UiStyle.reducedMotion) revealAdvanced.complete()
+                            }
+                        }
                         Label { text: qsTr("Потоки / части / работники") }
                         RowLayout {
                             UiSpin { id: threadCount; onValueModified: page.backend.setDraftValue("threads", value); from: 0; to: 256; value: page.backend.draft.threads; editable: true; Accessible.name: qsTr("Потоки; ноль означает автоматически") }
@@ -278,6 +310,7 @@ ScrollView {
         }
 
         UiCard {
+            id: resultPanel
             padding: UiStyle.spaceXl
             cornerRadius: UiStyle.radiusXl
             fillColor: UiStyle.colors.surfaceContainerLow
@@ -328,6 +361,7 @@ ScrollView {
                     Label { objectName: "resultOpenError"; text: page.backend.resultOpenError; visible: text.length > 0; textFormat: Text.PlainText; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 }
                 TranscriptView {
+                    id: transcript
                     backend: page.backend
                     Layout.fillWidth: true
                     Layout.fillHeight: page.twoPane

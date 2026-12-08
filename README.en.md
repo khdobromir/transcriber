@@ -116,7 +116,8 @@ transcribe --list-languages
   Russian and English languages, and preserved reading position when recognition stops.
   Material 3 light and dark themes offer four color schemes, wallpaper or image
   palettes, and control animation with a reduced-motion mode. Connected buttons
-  provide direct selection of the model and appearance mode.
+  provide direct selection of the model and appearance mode. Settings offers a
+  live palette preview, and saved results can be opened from History with the keyboard.
 
 ## Local processing and data
 

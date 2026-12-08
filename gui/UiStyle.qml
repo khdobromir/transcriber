@@ -11,10 +11,12 @@ QtObject {
         surfaceContainer: "#211f26", surfaceContainerHigh: "#2b2930", onSurfaceVariant: "#cac4d0",
         primary: "#d0bcff", onPrimary: "#381e72", primaryContainer: "#4f378b", onPrimaryContainer: "#eaddff",
         secondary: "#ccc2dc", onSecondary: "#332d41", secondaryContainer: "#4a4458", onSecondaryContainer: "#e8def8",
-        outline: "#938f99", outlineVariant: "#49454f", error: "#f2b8b5", onError: "#601410"
+        outline: "#938f99", outlineVariant: "#49454f", error: "#f2b8b5", onError: "#601410",
+        errorContainer: "#8c1d18", onErrorContainer: "#f9dedc"
     })
 
     // Logical pixels from DESIGN.md.
+    readonly property int spaceXs: 4
     readonly property int spaceSm: 8
     readonly property int spaceMd: 12
     readonly property int spaceLg: 16
@@ -25,7 +27,11 @@ QtObject {
     readonly property int radiusXl: 28
     readonly property int headlineSize: 28
     readonly property int titleLargeSize: 22
+    readonly property int titleLargeWeight: 600
+    readonly property int titleMediumSize: 16
+    readonly property int titleMediumWeight: 550
     readonly property int bodyMediumSize: 14
+    readonly property int bodySmallSize: 12
     readonly property int labelLargeSize: 14
     readonly property int labelLargeWeight: 550
     readonly property int transcriptSize: 16
