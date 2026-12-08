@@ -49,6 +49,7 @@ QtObject {
     readonly property int selectionDuration: 240
     readonly property int progressSweepDuration: 1400
     // Material's fast spring curves with desktop durations from DESIGN.md.
-    readonly property list<real> fastSpatial: [0.42, 1.67, 0.21, 0.90, 1, 1]
-    readonly property list<real> fastEffects: [0.31, 0.94, 0.34, 1, 1, 1]
+    // Qt 6.8 exposes easing.bezierCurve as QVariantList.
+    readonly property var fastSpatial: [0.42, 1.67, 0.21, 0.90, 1, 1]
+    readonly property var fastEffects: [0.31, 0.94, 0.34, 1, 1, 1]
 }

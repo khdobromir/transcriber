@@ -13,7 +13,7 @@ T.ProgressBar {
     contentItem: Item {
         id: bar
         readonly property bool sweeping: control.animateProgress && control.indeterminate
-        property real phase: 0
+        property real phase
         property real easedPosition: control.position
         readonly property real staticMarkWidth: Math.min(width, 3 * height)
         readonly property real sweepStart: width * (1.24 * phase - 0.24)
