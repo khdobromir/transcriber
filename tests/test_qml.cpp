@@ -109,6 +109,9 @@ private slots:
         QVERIFY(source && reader);
         auto* navigation = window->findChild<QQuickItem*>("navigationTabs");
         QVERIFY(navigation);
+        const QSize wideSize(1400, 800);
+        // Set the native tracking limit explicitly on small Windows CI displays.
+        window->setMaximumSize(wideSize);
         window->resize(720, 420);
         QTRY_COMPARE(backend.history()->rowCount(), 3);
         navigation->setProperty("currentIndex", 1);
@@ -146,9 +149,10 @@ private slots:
                 backend.theme()->setMode(mode);
                 backend.theme()->setCustomColor(QColor("#0061a4"));
                 for (const auto size :
-                     {QSize(720, 420), QSize(967, 540), QSize(968, 540), QSize(1119, 780), QSize(1120, 780), QSize(1400, 800), QSize(720, 420)}) {
+                     {QSize(720, 420), QSize(967, 540), QSize(968, 540), QSize(1119, 780), QSize(1120, 780), wideSize, QSize(720, 420)}) {
                     window->resize(size);
                     QTest::qWait(20);
+                    QCOMPARE(window->size(), size);
                     QCOMPARE(window->property("expandedNavigation").toBool(), size.width() >= 1120);
                     for (int page = 0; page < 4; ++page) {
                         navigation->setProperty("currentIndex", page);
