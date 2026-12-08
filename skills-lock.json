@@ -1,0 +1,75 @@
+{
+  "skills": {
+    "cpp-pro": {
+      "commit": "4144ae2edab456b5cdd823780ebb85394ea6888f",
+      "computedHash": "667fa98d65600159ec793c3681f57460777322bf0b117b03339d6dbc47cfd553",
+      "skillPath": "plugin/skills/cpp-pro/SKILL.md",
+      "source": "Jeffallan/claude-skills",
+      "sourceType": "github"
+    },
+    "m3-expressive": {
+      "commit": "63db553e433dc98d9ed953f0be73796248825b4f",
+      "computedHash": "3d2201d10cff74941677d1858ee9fb09bcdc68caa1622db6d4d2b0e5697af0a7",
+      "skillPath": "skills/m3-expressive/SKILL.md",
+      "source": "abhixv/google-m3-expressive-design-skill",
+      "sourceType": "github"
+    },
+    "ponytail": {
+      "commit": "ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10",
+      "computedHash": "56d72677aca02689ac89bd48734e8c19b40ab86716d1257eaf5f1238b43cda6b",
+      "skillPath": "skills/ponytail/SKILL.md",
+      "source": "DietrichGebert/ponytail",
+      "sourceType": "github"
+    },
+    "ponytail-review": {
+      "commit": "ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10",
+      "computedHash": "fe7b781db99ce79d931cdc798b3fbccd84b82538de4a3fc5f6d9d466946d1458",
+      "skillPath": "skills/ponytail-review/SKILL.md",
+      "source": "DietrichGebert/ponytail",
+      "sourceType": "github"
+    },
+    "qt-cpp-review": {
+      "commit": "6b14b705c2cda548cf7d40d0473320ffea5bb642",
+      "computedHash": "1a24c3bb4bbb001b3afe315d0eb38d987f7840e01a5a302c1c12a4d7d434aaf4",
+      "skillPath": "skills/qt-cpp-review/SKILL.md",
+      "source": "TheQtCompanyRnD/agent-skills",
+      "sourceType": "github"
+    },
+    "qt-qml": {
+      "commit": "6b14b705c2cda548cf7d40d0473320ffea5bb642",
+      "computedHash": "784148bfd5e8d913fddc4e145d9e1fcfbf1073ce4f006b77b7b87128060642ea",
+      "skillPath": "skills/qt-qml/SKILL.md",
+      "source": "TheQtCompanyRnD/agent-skills",
+      "sourceType": "github"
+    },
+    "qt-qml-review": {
+      "commit": "6b14b705c2cda548cf7d40d0473320ffea5bb642",
+      "computedHash": "e82bb295cd26ea46edc9870ab91da9d8a08022565ffe841db21b4ba5676125ea",
+      "skillPath": "skills/qt-qml-review/SKILL.md",
+      "source": "TheQtCompanyRnD/agent-skills",
+      "sourceType": "github"
+    },
+    "qt-ui-design": {
+      "commit": "6b14b705c2cda548cf7d40d0473320ffea5bb642",
+      "computedHash": "c02290b0ce78e4fae27b7c514bc725508b6b6a0313a0ba28289b34f767c89c61",
+      "skillPath": "skills/qt-ui-design/SKILL.md",
+      "source": "TheQtCompanyRnD/agent-skills",
+      "sourceType": "github"
+    },
+    "systematic-debugging": {
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "computedHash": "79ff0583175346e39431b0dc713b223edd1bd7a7ea2b6c8b78b2fb9a3fed6782",
+      "skillPath": "skills/systematic-debugging/SKILL.md",
+      "source": "obra/superpowers",
+      "sourceType": "github"
+    },
+    "verification-before-completion": {
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "computedHash": "09b0e3a4689c1c38a3b8fc6ef57a1d4165aa33c0013d546dbde9dd348941a319",
+      "skillPath": "skills/verification-before-completion/SKILL.md",
+      "source": "obra/superpowers",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

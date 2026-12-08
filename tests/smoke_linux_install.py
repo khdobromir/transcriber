@@ -8,8 +8,11 @@ import tempfile
 
 prefix = Path(sys.argv[1]).resolve()
 cli, gui = prefix / "bin/transcribe", prefix / "bin/transcribe-gui"
+notices = prefix / "share/transcribe/licenses"
 for path in [cli, gui, prefix / "share/applications/transcribe-gui.desktop",
-             prefix / "share/icons/hicolor/512x512/apps/transcribe-gui.png", prefix / "share/transcribe/models.tsv"]:
+             prefix / "share/icons/hicolor/512x512/apps/transcribe-gui.png", prefix / "share/transcribe/models.tsv",
+             notices / "Roboto-Flex-OFL-1.1.txt", notices / "Material-Symbols-Apache-2.0.txt",
+             notices / "Material-Symbols-NOTICE.txt"]:
     if not path.is_file():
         raise RuntimeError("Missing installed file: " + str(path))
 with tempfile.TemporaryDirectory(prefix="transcribe-install-smoke-") as temporary:
@@ -34,9 +37,10 @@ with tempfile.TemporaryDirectory(prefix="transcribe-install-smoke-") as temporar
     finally:
         child.terminate()
         _, diagnostics = child.communicate(timeout=10)
-    for marker in [b"failed to load", b"is not installed", b"TypeError", b"ReferenceError", b"Binding loop"]:
+    for marker in [b"failed to load", b"is not installed", b"TypeError", b"ReferenceError", b"Binding loop", b"Cannot load font"]:
         if marker in diagnostics:
             raise RuntimeError("Installed QML diagnostic: " + repr(diagnostics))
 print(json.dumps({"prefix": str(prefix), "version": version, "different_unicode_cwd": True,
                   "desktop_entry_icon_manifest": True, "runtime_dependencies": True, "gui_startup": True,
+                  "gui_font_notices": True,
                   "qt_sdk_environment": "explicit caller environment"}))

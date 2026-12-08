@@ -23,7 +23,7 @@ ctest --preset linux-cli-debug -L unit
 ctest --preset linux-gui-debug
 TEST_CASE_FILTER=reliability_ ctest --preset linux-cli-debug -R '^pipeline$' --repeat until-fail:20
 cmake --build out/build/linux-gui-debug --target all_qmllint
-bash -n install.sh scripts/*.sh
+(for script in install.sh scripts/*.sh; do bash -n "$script" || exit 1; done)
 shellcheck -x install.sh scripts/*.sh
 ```
 
@@ -54,11 +54,12 @@ cmake -S . -B out/build/analysis -DCMAKE_CXX_COMPILER=clang++ \
 CLANG_TIDY=clang-tidy-18 bash scripts/check-static.sh out/build/analysis
 ```
 
-The CI versions are clang-tidy 18/cppcheck. Analysis selects owned src/tests/gui
-translation units, excluding generated/vendor code; fixes are disabled. A narrow
-Qt-include adjustment in an analyzer-only compilation database works around
-LLVM #62985 without disabling the checker or changing normal compilation.
-Qt MOC markers come from the actual SDK. Suppressions need local explanations.
+CI uses clang-tidy 18 and cppcheck. Analysis selects owned
+src/tests/gui translation units, excluding generated/vendor code. Fixes are
+disabled. An analyzer-only Qt include adjustment works around LLVM #62985
+without disabling the NewDelete checker or changing normal compilation.
+Cppcheck uses the Qt library model and the actual SDK's MOC revision and helper
+markers. Suppressions need local explanations.
 
 For Linux ASan/UBSan use a separate Clang build with
 `-DCMAKE_CXX_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer -O1'`
@@ -97,13 +98,13 @@ results. Never use personal credentials/media in public CI artifacts.
 
 ## CI and release evidence
 
-[CI](../../.github/workflows/ci.yml) covers Ubuntu GCC/Clang 18, Debian, Arch,
-native MSVC CLI, Windows Qt ZIP, Linux Qt 6.8.3/6.11.2, static analysis and
+[CI](../../.github/workflows/ci.yml) builds with warnings-as-errors and covers
+Ubuntu GCC/Clang 18, Debian, Arch, native MSVC CLI, Windows Qt ZIP,
+Qt 6.8.3 on Windows and Linux, Qt 6.11.2 on Linux, static analysis and
 ASan/UBSan/LSan. Reliability/cache repeats run on Ubuntu GCC. Test logs and
 configuration are retained even on failure. Native Windows jobs exercise all four
 CLI/GUI Debug/Release development presets before the separate Release ZIP build.
-GUI tests deploy the matching Qt configuration beside their executables; adding
-the SDK to PATH alone does not satisfy their DLL loading policy.
+For Windows test DLL deployment, see [Build from source](../build/from-source.md#windows-development).
 [Real Whisper smoke](../../.github/workflows/real-smoke.yml) runs explicitly and
 on its weekly schedule; [Linux portable](../../.github/workflows/linux-portable.yml)
 builds and tests a single final AppImage, including offline Ubuntu/Debian payloads.

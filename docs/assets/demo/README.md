@@ -44,14 +44,13 @@ the original audio URL, hashes, license and conversion details.
 
 ## GUI image
 
-The [result screenshot](../transcription.png) shows this completed result opened
-from history in the actual v0.5.0 AppImage. The screenshot uses a copy of the
-result with a neutral title and temporary paths, isolated GUI settings and an
-empty model directory. Export contents are unchanged; no recognition was run
-while taking the screenshot. The selected preset is `small`.
-
-The [Models screenshot](../gui.png) illustrates selection, download and import.
-It does not establish that a model is installed or that recognition has completed.
+The [current result screenshot](../transcription-expressive.png) shows these
+same exports opened from History in the Material 3 Expressive interface.
+The [Models screenshot](../gui.png) shows the selected `small` preset and its
+download and import actions. Both images were captured from the Qt Quick window
+offscreen on Linux, using isolated settings and data. The
+[original v0.5.0 screenshot](../transcription.png) remains linked from the
+[provenance record](provenance.json).
 
 ---
 

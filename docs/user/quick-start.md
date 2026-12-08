@@ -67,8 +67,9 @@ After verification, extract the **entire ZIP**, preserve its directories and run
 The language selector under **Settings / Настройки** offers
 **Automatic / Автоматически**, **Русский** and **English**. Automatic chooses
 Russian on Russian systems and English otherwise. Selection is saved and switching
-takes effect immediately, preserving current work. Recognition and CLI language
-remain Russian; native OS dialogs may keep their system language.
+takes effect immediately, preserving current work. Current builds use a
+separate recognition language setting. CLI help is in Russian. Native OS
+dialogs may keep their system language.
 
 After model preparation, local-file recognition needs no network. URL and model
 downloads do. **Cancel / Отменить** preserves published partial text; retry starts

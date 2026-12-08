@@ -51,20 +51,28 @@ do not change the compiler inside an already configured directory.
 
 ## Windows development
 
-Use the x64 developer environment with CMake, Python and the Qt SDK available:
+Use the x64 developer environment with CMake, Python and the Qt SDK available.
+Deploy the matching Qt DLLs and QML modules beside the test executables before
+running CTest. The MSVC DLL search policy excludes PATH for imports.
 
 ```powershell
-cmake --preset windows-gui-release -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64
+$QtRoot = 'C:/Qt/6.8.3/msvc2022_64'
+$Build = 'out/build/windows-gui-release'
+cmake --preset windows-gui-release "-DCMAKE_PREFIX_PATH=$QtRoot"
 cmake --build --preset windows-gui-release --parallel 4
+& "$QtRoot/bin/windeployqt.exe" --release --qmldir gui "$Build/gui/Release/test_qml.exe"
 ctest --preset windows-gui-release
-.\out\build\windows-gui-release\Release\transcribe-gui.exe
+cmake --install "$Build" --config Release --prefix "$Build/install"
+& "$Build/install/bin/transcribe-gui.exe"
 ```
 
-The `windows-cli-debug`, `windows-cli-release` and `windows-gui-debug` presets
-use the same Visual Studio 2022 x64 generator with explicit build/test
-configurations. Executables and native test helper DLLs remain at the build
-root's `Debug`/`Release` directories, including after test CMake extraction.
-Deploying Qt and media tools is a separate [ZIP packaging step](windows.md).
+For `windows-gui-debug`, set `$Build` to `out/build/windows-gui-debug`, use `Debug`
+in the test path and install command, and pass `--debug` to `windeployqt`.
+The CLI-only presets `windows-cli-debug` and `windows-cli-release` run CTest
+without Qt deployment. Their executables and native test helper DLLs are in
+the build directory's `Debug` or `Release` subdirectory.
+The local GUI install includes the application and Qt runtime. For bundled
+media tools and Whisper, see [ZIP packaging](windows.md).
 
 ## Manual configure and install
 

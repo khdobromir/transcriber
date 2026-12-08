@@ -45,6 +45,9 @@ private slots:
         });
         qputenv("TRANSCRIBE_TEST_MODE", "cancel");
         Backend backend({TEST_GUI_HELPER, temp.path() + "/settings.ini", root});
+        backend.setDraftValue("output", QStringLiteral("Transcriptions"));
+        backend.theme()->setMode("dark");
+        backend.theme()->setCustomColor(QColor("#bd772b"));
         QQmlApplicationEngine engine;
         QStringList warnings;
         connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError>& errors) {
@@ -81,8 +84,35 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(field, "select", Q_ARG(int, 0), Q_ARG(int, 6)));
         const auto selection = field->property("selectedText").toString();
         QVERIFY(!selection.isEmpty());
+        const auto initialSize = window->size();
+        const auto readerLeft = scroll->mapToScene(QPointF{}).x();
+        window->resize(720, 420);
+        QTRY_VERIFY(scroll->mapToScene(QPointF{}).x() < readerLeft);
+        QCOMPARE(field->property("selectedText").toString(), selection);
+        window->resize(initialSize);
+        QTRY_COMPARE(scroll->mapToScene(QPointF{}).x(), readerLeft);
+        QCOMPARE(field->property("selectedText").toString(), selection);
+        QVERIFY(std::abs(viewport->property("contentY").toDouble() - 100.0) < 1);
+        const auto activeResult = backend.taskResultDirectory();
+        const auto selectedResult = backend.resultDirectory();
+        backend.theme()->setScheme("expressive");
+        QVERIFY(backend.busy());
+        QCOMPARE(backend.taskResultDirectory(), activeResult);
+        QCOMPARE(backend.resultDirectory(), selectedResult);
+        QCOMPARE(field->property("selectedText").toString(), selection);
+        QVERIFY(std::abs(viewport->property("contentY").toDouble() - 100.0) < 1);
+        const auto* pageClip = scroll->parentItem();
+        while (pageClip && !pageClip->clip()) pageClip = pageClip->parentItem();
+        QVERIFY(pageClip);
+        const auto readerBottom = scroll->mapToItem(pageClip, QPointF(0, scroll->height())).y();
+        QVERIFY(readerBottom <= pageClip->height());
         QVERIFY(QMetaObject::invokeMethod(field, "copy"));
         QCOMPARE(QGuiApplication::clipboard()->text(), selection);
+        const auto artifact = qEnvironmentVariable("TRANSCRIBE_GUI_VISUAL_DIRECTORY");
+        if (!artifact.isEmpty()) {
+            QVERIFY(QDir().mkpath(artifact));
+            QVERIFY(window->grabWindow().save(artifact + "/transcript-streaming.png"));
+        }
         const auto latest = extended + "Ещё один фрагмент\n";
         put(file, latest.toUtf8());
         QTRY_COMPARE(backend.transcript(), latest);

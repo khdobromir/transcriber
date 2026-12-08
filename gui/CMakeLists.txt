@@ -20,6 +20,9 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     install(TARGETS transcribe-desktop-opener RUNTIME DESTINATION bin)
 endif()
 qt_add_resources(transcribe_gui_logic model_manifest PREFIX "/models" BASE "${PROJECT_SOURCE_DIR}/scripts" FILES "${PROJECT_SOURCE_DIR}/scripts/models.tsv")
+set(gui_fonts_dir "${PROJECT_SOURCE_DIR}/third_party/gui-fonts")
+qt_add_resources(transcribe_gui_logic gui_fonts PREFIX "/fonts" BASE "${gui_fonts_dir}"
+    FILES "${gui_fonts_dir}/RobotoFlex.ttf" "${gui_fonts_dir}/MaterialSymbolsRounded.ttf")
 set_source_files_properties(UiStyle.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(transcribe_gui_logic URI Transcribe VERSION 1.0
     OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Transcribe"
@@ -39,7 +42,7 @@ set_target_properties(transcribe-gui PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAK
 qt_add_qml_module(transcribe-gui URI Transcribe.App VERSION 1.0
     OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Transcribe/App"
     IMPORT_PATH "${CMAKE_CURRENT_BINARY_DIR}"
-    QML_FILES Main.qml ComponentGallery.qml TranscriptionPage.qml TranscriptView.qml HistoryPage.qml ModelsPage.qml AppearancePage.qml UiButton.qml UiField.qml UiTextArea.qml UiCheck.qml UiSwitch.qml UiCombo.qml UiSpin.qml UiCard.qml UiProgress.qml UiIcon.qml UiStatus.qml)
+    QML_FILES Main.qml ComponentGallery.qml TranscriptionPage.qml TranscriptView.qml HistoryPage.qml ModelsPage.qml AppearancePage.qml UiButton.qml UiChoiceGroup.qml UiField.qml UiTextArea.qml UiCheck.qml UiSwitch.qml UiCombo.qml UiSpin.qml UiCard.qml UiProgress.qml UiIcon.qml UiStatus.qml)
 target_link_libraries(transcribe-gui PRIVATE transcribe_gui_logic transcribe_gui_logicplugin Qt6::QuickControls2)
 transcribe_warnings(transcribe-gui)
 if(WIN32)
@@ -59,6 +62,14 @@ if(TARGET transcribe-desktop-opener)
     add_dependencies(transcribe-gui transcribe-desktop-opener)
 endif()
 install(TARGETS transcribe-gui RUNTIME DESTINATION bin)
+if(WIN32)
+    set(gui_font_notices_dir licenses)
+else()
+    set(gui_font_notices_dir share/transcribe/licenses)
+endif()
+install(FILES "${gui_fonts_dir}/Roboto-Flex-OFL-1.1.txt"
+    "${gui_fonts_dir}/Material-Symbols-Apache-2.0.txt" "${gui_fonts_dir}/Material-Symbols-NOTICE.txt"
+    DESTINATION "${gui_font_notices_dir}")
 if(NOT WIN32)
 install(FILES ../packaging/linux/transcribe-gui.desktop DESTINATION share/applications)
 install(FILES ../packaging/linux/transcribe-gui.png DESTINATION share/icons/hicolor/512x512/apps)
@@ -152,6 +163,7 @@ if(BUILD_TESTING)
         minimumWindowAndPalettes
         responsiveNavigationAndThemePreserveDraft
         materialComponentStates
+        appearanceSchemesPreserveState
         liveLanguagePreservesWindowAndMessages
         windowLoadsAndKeyboardFocusWorks
         closingModelInstallationIsAsynchronous

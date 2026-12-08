@@ -27,13 +27,12 @@ public:
     ~Progress();
     Progress(const Progress&) = delete;
     Progress& operator=(const Progress&) = delete;
-    void update(double fraction, size_t finished, size_t total);
+    void update(double fraction, size_t finished, size_t total, std::optional<double> remaining);
     void finish();
 private:
     bool enabled_, terminal_, line_ = false;
     int last_percent_ = -1;
     size_t last_finished_ = 0;
     Eta::Clock::time_point last_ = Eta::Clock::time_point::min();
-    Eta eta_{Eta::Clock::now()};
 };
 }

@@ -4,91 +4,142 @@
     <context>
         <name>AppearancePage</name>
         <message>
-            <location filename="../AppearancePage.qml" line="14" />
+            <location filename="../AppearancePage.qml" line="17" />
             <source>Картинка для палитры</source>
             <translation>Picture for the palette</translation>
         </message>
         <message>
-            <location filename="../AppearancePage.qml" line="15" />
+            <location filename="../AppearancePage.qml" line="18" />
             <source>Изображения (*.png *.jpg *.jpeg *.webp *.gif *.bmp)</source>
             <translation>Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp)</translation>
         </message>
         <message>
-            <location filename="../AppearancePage.qml" line="24" />
+            <location filename="../AppearancePage.qml" line="35" />
             <source>Ваши цвета</source>
             <translation>Your colors</translation>
         </message>
         <message>
-            <location filename="../AppearancePage.qml" line="25" />
+            <location filename="../AppearancePage.qml" line="48" />
             <source>Интерфейс подстраивается под ваш фон. Всё происходит локально.</source>
             <translation>An interface inspired by your wallpaper. Everything stays on this computer.</translation>
         </message>
         <message>
-            <location filename="../AppearancePage.qml" line="28" />
+            <location filename="../AppearancePage.qml" line="57" />
             <source>Текущие обои</source>
             <translation>Current wallpaper</translation>
         </message>
         <message>
-            <location filename="../AppearancePage.qml" line="29" />
+            <location filename="../AppearancePage.qml" line="65" />
             <source>Выбрать картинку…</source>
             <translation>Choose a picture…</translation>
         </message>
         <message>
-            <location filename="../AppearancePage.qml" line="30" />
+            <location filename="../AppearancePage.qml" line="72" />
             <source>Повторить</source>
             <translation>Retry</translation>
         </message>
         <message>
-            <location filename="../AppearancePage.qml" line="41" />
+            <location filename="../AppearancePage.qml" line="91" />
             <source>Цвет %1</source>
             <translation>Color %1</translation>
         </message>
         <message>
-            <location filename="../AppearancePage.qml" line="56" />
+            <location filename="../AppearancePage.qml" line="134" />
             <source>Собственный цвет HEX</source>
             <translation>Custom HEX color</translation>
         </message>
         <message>
-            <location filename="../AppearancePage.qml" line="60" />
+            <location filename="../AppearancePage.qml" line="139" />
             <source>Применить</source>
             <translation>Apply</translation>
         </message>
         <message>
-            <location filename="../AppearancePage.qml" line="70" />
+            <location filename="../AppearancePage.qml" line="170" />
+            <source>Предпросмотр</source>
+            <translation>Preview</translation>
+        </message>
+        <message>
+            <location filename="../AppearancePage.qml" line="175" />
+            <source>Текст расшифровки</source>
+            <translation>Transcript</translation>
+        </message>
+        <message>
+            <location filename="../AppearancePage.qml" line="191" />
+            <source>Начать</source>
+            <translation>Start</translation>
+        </message>
+        <message>
+            <location filename="../AppearancePage.qml" line="204" />
+            <source>✓ Выбрано</source>
+            <translation>✓ Selected</translation>
+        </message>
+        <message>
+            <location filename="../AppearancePage.qml" line="210" />
+            <source>Готово</source>
+            <translation>Completed</translation>
+        </message>
+        <message>
+            <location filename="../AppearancePage.qml" line="224" />
             <source>Оформление и язык</source>
             <translation>Appearance and language</translation>
         </message>
         <message>
-            <location filename="../AppearancePage.qml" line="71" />
-            <location filename="../AppearancePage.qml" line="78" />
+            <location filename="../AppearancePage.qml" line="228" />
+            <location filename="../AppearancePage.qml" line="237" />
             <source>Режим темы</source>
             <translation>Theme mode</translation>
         </message>
         <message>
-            <location filename="../AppearancePage.qml" line="75" />
+            <location filename="../AppearancePage.qml" line="233" />
             <source>Системный</source>
             <translation>System</translation>
         </message>
         <message>
-            <location filename="../AppearancePage.qml" line="75" />
+            <location filename="../AppearancePage.qml" line="233" />
             <source>Светлый</source>
             <translation>Light</translation>
         </message>
         <message>
-            <location filename="../AppearancePage.qml" line="75" />
+            <location filename="../AppearancePage.qml" line="233" />
             <source>Тёмный</source>
             <translation>Dark</translation>
         </message>
         <message>
-            <location filename="../AppearancePage.qml" line="80" />
+            <location filename="../AppearancePage.qml" line="260" />
             <source>Уменьшить анимации</source>
             <translation>Reduce motion</translation>
         </message>
         <message>
-            <location filename="../AppearancePage.qml" line="81" />
-            <location filename="../AppearancePage.qml" line="88" />
+            <location filename="../AppearancePage.qml" line="264" />
+            <location filename="../AppearancePage.qml" line="271" />
             <source>Язык интерфейса</source>
             <translation>Interface language</translation>
+        </message>
+        <message>
+            <location filename="../AppearancePage.qml" line="240" />
+            <location filename="../AppearancePage.qml" line="254" />
+            <source>Цветовая схема</source>
+            <translation>Color scheme</translation>
+        </message>
+        <message>
+            <location filename="../AppearancePage.qml" line="246" />
+            <source>Тональная</source>
+            <translation>Tonal Spot</translation>
+        </message>
+        <message>
+            <location filename="../AppearancePage.qml" line="247" />
+            <source>Выразительная</source>
+            <translation>Expressive</translation>
+        </message>
+        <message>
+            <location filename="../AppearancePage.qml" line="248" />
+            <source>Яркая</source>
+            <translation>Vibrant</translation>
+        </message>
+        <message>
+            <location filename="../AppearancePage.qml" line="249" />
+            <source>Нейтральная</source>
+            <translation>Neutral</translation>
         </message>
     </context>
     <context>
@@ -317,22 +368,23 @@
     <context>
         <name>HistoryPage</name>
         <message>
-            <location filename="../HistoryPage.qml" line="12" />
+            <location filename="../HistoryPage.qml" line="15" />
+            <location filename="../HistoryPage.qml" line="42" />
             <source>Сохранённые результаты</source>
             <translation>Saved results</translation>
         </message>
         <message>
-            <location filename="../HistoryPage.qml" line="12" />
+            <location filename="../HistoryPage.qml" line="21" />
             <source>Обновить</source>
             <translation>Refresh</translation>
         </message>
         <message>
-            <location filename="../HistoryPage.qml" line="32" />
+            <location filename="../HistoryPage.qml" line="57" />
             <source>Результат недоступен</source>
             <translation>Result unavailable</translation>
         </message>
         <message>
-            <location filename="../HistoryPage.qml" line="38" />
+            <location filename="../HistoryPage.qml" line="139" />
             <source>Здесь появятся результаты из выбранных каталогов.</source>
             <translation>Results from the selected directories will appear here.</translation>
         </message>
@@ -345,56 +397,56 @@
             <translation>Transcribe</translation>
         </message>
         <message>
-            <location filename="../Main.qml" line="48" />
+            <location filename="../Main.qml" line="49" />
             <source>Операция ещё выполняется</source>
             <translation>An operation is still running</translation>
         </message>
         <message>
-            <location filename="../Main.qml" line="58" />
+            <location filename="../Main.qml" line="59" />
             <source>Запросить отмену и закрыть окно после завершения операции? Частичные данные сохранятся; уже сохранённый результат останется готовым.</source>
             <translation>Request cancellation and close after the operation finishes? Partial data will be preserved; a result already saved will remain complete.</translation>
         </message>
         <message>
-            <location filename="../Main.qml" line="61" />
+            <location filename="../Main.qml" line="62" />
             <source>Остаться</source>
             <translation>Keep open</translation>
         </message>
         <message>
-            <location filename="../Main.qml" line="62" />
+            <location filename="../Main.qml" line="65" />
             <source>Отменить и закрыть</source>
             <translation>Cancel and close</translation>
         </message>
         <message>
-            <location filename="../Main.qml" line="85" />
-            <location filename="../Main.qml" line="109" />
+            <location filename="../Main.qml" line="95" />
+            <location filename="../Main.qml" line="120" />
             <source>Настройки</source>
             <translation>Settings</translation>
         </message>
         <message>
-            <location filename="../Main.qml" line="103" />
+            <location filename="../Main.qml" line="113" />
             <source>Локально · CPU</source>
             <translation>Local · CPU</translation>
         </message>
         <message>
-            <location filename="../Main.qml" line="85" />
-            <location filename="../Main.qml" line="109" />
+            <location filename="../Main.qml" line="95" />
+            <location filename="../Main.qml" line="120" />
             <source>Расшифровка</source>
             <translation>Transcription</translation>
         </message>
         <message>
-            <location filename="../Main.qml" line="85" />
-            <location filename="../Main.qml" line="109" />
+            <location filename="../Main.qml" line="95" />
+            <location filename="../Main.qml" line="120" />
             <source>История</source>
             <translation>History</translation>
         </message>
         <message>
-            <location filename="../Main.qml" line="85" />
-            <location filename="../Main.qml" line="109" />
+            <location filename="../Main.qml" line="95" />
+            <location filename="../Main.qml" line="120" />
             <source>Модели</source>
             <translation>Models</translation>
         </message>
         <message>
-            <location filename="../Main.qml" line="129" />
+            <location filename="../Main.qml" line="153" />
             <source>Отменить</source>
             <translation>Cancel</translation>
         </message>
@@ -575,82 +627,98 @@
     <context>
         <name>ModelsPage</name>
         <message>
-            <location filename="../ModelsPage.qml" line="15" />
+            <location filename="../ModelsPage.qml" line="18" />
             <source>Импорт модели из файла</source>
             <translation>Import a model from a file</translation>
         </message>
         <message>
-            <location filename="../ModelsPage.qml" line="16" />
+            <location filename="../ModelsPage.qml" line="19" />
             <source>Модель GGML (*.bin)</source>
             <translation>GGML model (*.bin)</translation>
         </message>
         <message>
-            <location filename="../ModelsPage.qml" line="24" />
             <source>Модели для локального распознавания</source>
-            <translation>Models for local recognition</translation>
+            <translation type="vanished">Models for local recognition</translation>
         </message>
         <message>
-            <location filename="../ModelsPage.qml" line="25" />
             <source>small — быстрее и легче; medium — текущая модель по умолчанию; turbo — альтернативная модель. Скорость и качество зависят от записи и компьютера.</source>
-            <translation>small is faster and lighter; medium is the current default; turbo is an alternative. Speed and quality depend on the recording and computer.</translation>
+            <translation type="vanished">small is faster and lighter; medium is the current default; turbo is an alternative. Speed and quality depend on the recording and computer.</translation>
         </message>
         <message>
-            <location filename="../ModelsPage.qml" line="36" />
+            <location filename="../ModelsPage.qml" line="31" />
+            <source>Скорость и качество зависят от записи и компьютера.</source>
+            <translation>Speed and quality depend on the recording and computer.</translation>
+        </message>
+        <message>
+            <location filename="../ModelsPage.qml" line="38" />
+            <source>Быстрее и легче</source>
+            <translation>Faster and lighter</translation>
+        </message>
+        <message>
+            <location filename="../ModelsPage.qml" line="39" />
+            <source>Модель по умолчанию</source>
+            <translation>Default model</translation>
+        </message>
+        <message>
+            <location filename="../ModelsPage.qml" line="40" />
+            <source>Альтернативная модель</source>
+            <translation>Alternative model</translation>
+        </message>
+        <message>
+            <location filename="../ModelsPage.qml" line="70" />
             <source>Выбрана</source>
             <translation>Selected</translation>
         </message>
         <message>
-            <location filename="../ModelsPage.qml" line="36" />
+            <location filename="../ModelsPage.qml" line="70" />
             <source>Выбрать</source>
             <translation>Select</translation>
         </message>
         <message>
-            <location filename="../ModelsPage.qml" line="46" />
+            <location filename="../ModelsPage.qml" line="90" />
             <source>Скачать %1 и VAD</source>
             <translation>Download %1 and VAD</translation>
         </message>
         <message>
-            <location filename="../ModelsPage.qml" line="47" />
+            <location filename="../ModelsPage.qml" line="97" />
             <source>Импорт %1…</source>
             <translation>Import %1…</translation>
         </message>
         <message>
-            <location filename="../ModelsPage.qml" line="48" />
+            <location filename="../ModelsPage.qml" line="103" />
             <source>Импорт VAD…</source>
             <translation>Import VAD…</translation>
         </message>
         <message>
-            <location filename="../ModelsPage.qml" line="53" />
+            <location filename="../ModelsPage.qml" line="119" />
             <source>Состояние установки модели</source>
             <translation>Model installation status</translation>
         </message>
         <message>
-            <location filename="../ModelsPage.qml" line="55" />
+            <location filename="../ModelsPage.qml" line="131" />
             <source>Сохранить резервную копию и восстановить</source>
             <translation>Back up and restore</translation>
         </message>
         <message>
-            <location filename="../ModelsPage.qml" line="56" />
+            <location filename="../ModelsPage.qml" line="137" />
             <source>Резервная копия: %1</source>
             <translation>Backup: %1</translation>
         </message>
         <message>
-            <location filename="../ModelsPage.qml" line="57" />
             <source>Загрузка модели</source>
-            <translation>Model download</translation>
+            <translation type="vanished">Model download</translation>
         </message>
         <message>
-            <location filename="../ModelsPage.qml" line="58" />
             <source>Отменить операцию с моделью</source>
-            <translation>Cancel model operation</translation>
+            <translation type="vanished">Cancel model operation</translation>
         </message>
         <message>
-            <location filename="../ModelsPage.qml" line="59" />
+            <location filename="../ModelsPage.qml" line="144" />
             <source>Каталог данных: %1</source>
             <translation>Data directory: %1</translation>
         </message>
         <message>
-            <location filename="../ModelsPage.qml" line="60" />
+            <location filename="../ModelsPage.qml" line="151" />
             <source>Перед использованием файл проверяется по SHA-256. Для работы с локальными записями после установки моделей интернет не нужен.</source>
             <translation>Files are verified using SHA-256 before use. After installing models, local recordings can be processed without an internet connection.</translation>
         </message>
@@ -686,22 +754,22 @@
     <context>
         <name>TranscriptView</name>
         <message>
-            <location filename="../TranscriptView.qml" line="77" />
+            <location filename="../TranscriptView.qml" line="79" />
             <source>Показан конец текста; полный TXT доступен отдельной кнопкой.</source>
             <translation>Showing the end of the transcript; use the Full TXT button to open the complete text.</translation>
         </message>
         <message>
-            <location filename="../TranscriptView.qml" line="110" />
+            <location filename="../TranscriptView.qml" line="116" />
             <source>Текст появится во время распознавания. Полный результат сохраняется в TXT.</source>
             <translation>Text will appear during recognition. The complete result is saved as TXT.</translation>
         </message>
         <message>
-            <location filename="../TranscriptView.qml" line="111" />
+            <location filename="../TranscriptView.qml" line="117" />
             <source>Частичный текст расшифровки</source>
             <translation>Partial transcript</translation>
         </message>
         <message>
-            <location filename="../TranscriptView.qml" line="122" />
+            <location filename="../TranscriptView.qml" line="128" />
             <source>К новому тексту</source>
             <translation>Jump to new text</translation>
         </message>
@@ -714,279 +782,279 @@
             <translation>Auto-detect</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="48" />
-            <location filename="../TranscriptionPage.qml" line="141" />
+            <location filename="../TranscriptionPage.qml" line="61" />
+            <location filename="../TranscriptionPage.qml" line="200" />
             <source>Язык распознавания</source>
             <translation>Recognition language</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="68" />
+            <location filename="../TranscriptionPage.qml" line="83" />
             <source>Поиск по названию или коду</source>
             <translation>Search by name or code</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="102" />
+            <location filename="../TranscriptionPage.qml" line="120" />
             <source>Языки не найдены</source>
             <translation>No matching languages</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="149" />
+            <location filename="../TranscriptionPage.qml" line="207" />
             <source>Язык распознавания: %1</source>
             <translation>Recognition language: %1</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="239" />
+            <location filename="../TranscriptionPage.qml" line="352" />
             <source>Повторить расшифровку…</source>
             <translation>Transcribe again…</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="26" />
+            <location filename="../TranscriptionPage.qml" line="42" />
             <source>Выберите видео или аудиофайл</source>
             <translation>Select a video or audio file</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="33" />
-            <location filename="../TranscriptionPage.qml" line="72" />
+            <location filename="../TranscriptionPage.qml" line="49" />
+            <location filename="../TranscriptionPage.qml" line="214" />
             <source>Каталог результатов</source>
             <translation>Result directory</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="50" />
+            <location filename="../TranscriptionPage.qml" line="151" />
             <source>Видео, аудио или ссылка</source>
             <translation>Video, audio or URL</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="58" />
+            <location filename="../TranscriptionPage.qml" line="167" />
             <source>Вставьте URL или выберите файл</source>
             <translation>Paste a URL or select a file</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="61" />
+            <location filename="../TranscriptionPage.qml" line="170" />
             <source>Файл или URL</source>
             <translation>File or URL</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="64" />
+            <location filename="../TranscriptionPage.qml" line="174" />
             <source>Выбрать файл…</source>
             <translation>Choose file…</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="69" />
+            <location filename="../TranscriptionPage.qml" line="187" />
             <source>Модель</source>
             <translation>Model</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="70" />
+            <location filename="../TranscriptionPage.qml" line="196" />
             <source>Модель распознавания</source>
             <translation>Recognition model</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="71" />
+            <location filename="../TranscriptionPage.qml" line="210" />
             <source>Результаты</source>
             <translation>Results</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="73" />
+            <location filename="../TranscriptionPage.qml" line="215" />
             <source>Выбрать каталог результатов</source>
             <translation>Choose result directory</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="75" />
+            <location filename="../TranscriptionPage.qml" line="219" />
             <source>Расширенные настройки</source>
             <translation>Advanced settings</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="81" />
+            <location filename="../TranscriptionPage.qml" line="248" />
             <source>Потоки / части / работники</source>
             <translation>Threads / chunks / workers</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="83" />
+            <location filename="../TranscriptionPage.qml" line="250" />
             <source>Потоки; ноль означает автоматически</source>
             <translation>Threads; zero means automatic</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="84" />
+            <location filename="../TranscriptionPage.qml" line="251" />
             <source>Число частей</source>
             <translation>Number of chunks</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="85" />
+            <location filename="../TranscriptionPage.qml" line="252" />
             <source>Работники; ноль означает автоматически</source>
             <translation>Workers; zero means automatic</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="87" />
+            <location filename="../TranscriptionPage.qml" line="254" />
             <source>0 — автоматически; одна часть по умолчанию</source>
             <translation>0 means automatic; one chunk by default</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="88" />
+            <location filename="../TranscriptionPage.qml" line="255" />
             <source>Термины лекции</source>
             <translation>Lecture terminology</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="89" />
+            <location filename="../TranscriptionPage.qml" line="256" />
             <source>Подсказка с терминами</source>
             <translation>Terminology prompt</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="90" />
+            <location filename="../TranscriptionPage.qml" line="257" />
             <source>Другая модель (.bin)</source>
             <translation>Custom model (.bin)</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="91" />
+            <location filename="../TranscriptionPage.qml" line="258" />
             <source>Необязательно: полный путь</source>
             <translation>Optional: full path</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="91" />
+            <location filename="../TranscriptionPage.qml" line="258" />
             <source>Путь к собственной модели</source>
             <translation>Custom model path</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="92" />
+            <location filename="../TranscriptionPage.qml" line="259" />
             <source>Файл cookies</source>
             <translation>Cookies file</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="93" />
+            <location filename="../TranscriptionPage.qml" line="260" />
             <source>Файл Netscape; не сохраняется в настройках</source>
             <translation>Netscape file; not saved in settings</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="93" />
+            <location filename="../TranscriptionPage.qml" line="260" />
             <source>Путь к файлу cookies</source>
             <translation>Cookies file path</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="94" />
+            <location filename="../TranscriptionPage.qml" line="261" />
             <source>Cookies из браузера</source>
             <translation>Browser cookies</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="95" />
+            <location filename="../TranscriptionPage.qml" line="262" />
             <source>Браузер и профиль для cookies</source>
             <translation>Browser and profile for cookies</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="96" />
+            <location filename="../TranscriptionPage.qml" line="263" />
             <source>Каталог кэша</source>
             <translation>Cache directory</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="97" />
+            <location filename="../TranscriptionPage.qml" line="264" />
             <source>По умолчанию</source>
             <translation>Default</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="97" />
+            <location filename="../TranscriptionPage.qml" line="264" />
             <source>Каталог медиакэша</source>
             <translation>Media cache directory</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="98" />
+            <location filename="../TranscriptionPage.qml" line="265" />
             <source>Лимит кэша, ГиБ</source>
             <translation>Cache limit, GiB</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="99" />
+            <location filename="../TranscriptionPage.qml" line="266" />
             <source>Лимит кэша в ГиБ</source>
             <translation>Cache limit in GiB</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="100" />
+            <location filename="../TranscriptionPage.qml" line="267" />
             <source>Определять речь (VAD)</source>
             <translation>Detect speech (VAD)</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="100" />
+            <location filename="../TranscriptionPage.qml" line="267" />
             <source>Сохранить рабочее аудио</source>
             <translation>Keep working audio</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="101" />
+            <location filename="../TranscriptionPage.qml" line="268" />
             <source>Использовать кэш</source>
             <translation>Use cache</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="101" />
+            <location filename="../TranscriptionPage.qml" line="268" />
             <source>Скачать заново</source>
             <translation>Download again</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="105" />
+            <location filename="../TranscriptionPage.qml" line="273" />
             <source>Начать расшифровку</source>
             <translation>Start transcription</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="106" />
+            <location filename="../TranscriptionPage.qml" line="279" />
             <source>Отменить</source>
             <translation>Cancel</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="114" />
+            <location filename="../TranscriptionPage.qml" line="289" />
             <source>Текущая задача · %1</source>
             <translation>Current task · %1</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="120" />
+            <location filename="../TranscriptionPage.qml" line="295" />
             <source>Ошибка текущей задачи</source>
             <translation>Current task error</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="122" />
+            <location filename="../TranscriptionPage.qml" line="297" />
             <source>Предупреждение задачи: %1</source>
             <translation>Task warning: %1</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="124" />
+            <location filename="../TranscriptionPage.qml" line="299" />
             <source>Прогресс распознавания</source>
             <translation>Recognition progress</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="128" />
+            <location filename="../TranscriptionPage.qml" line="304" />
             <source>Повторить задачу</source>
             <translation>Retry task</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="129" />
+            <location filename="../TranscriptionPage.qml" line="305" />
             <source>Каталог задачи</source>
             <translation>Task directory</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="130" />
+            <location filename="../TranscriptionPage.qml" line="306" />
             <source>Журналы задачи</source>
             <translation>Task logs</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="144" />
+            <location filename="../TranscriptionPage.qml" line="338" />
             <source>Выбранный результат · %1</source>
             <translation>Selected result · %1</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="146" />
+            <location filename="../TranscriptionPage.qml" line="340" />
             <source>Показать результат текущей задачи</source>
             <translation>Show current task result</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="150" />
+            <location filename="../TranscriptionPage.qml" line="344" />
             <source>Каталог</source>
             <translation>Directory</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="151" />
+            <location filename="../TranscriptionPage.qml" line="345" />
             <source>Полный TXT</source>
             <translation>Full TXT</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="154" />
+            <location filename="../TranscriptionPage.qml" line="348" />
             <source>Журналы</source>
             <translation>Logs</translation>
         </message>
         <message>
-            <location filename="../TranscriptionPage.qml" line="160" />
+            <location filename="../TranscriptionPage.qml" line="328" />
             <source>Текст расшифровки</source>
             <translation>Transcript</translation>
         </message>

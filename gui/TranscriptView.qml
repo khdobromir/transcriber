@@ -13,7 +13,9 @@ ColumnLayout {
     property bool loaded: false
     property int revision: 0
     property bool displayingTail: false
+    spacing: UiStyle.spaceMd
 
+    function focusEditor(): void { editor.forceActiveFocus() }
     function positionAfterLayout(): void {
         positioning = true
         const generation = ++revision
@@ -84,13 +86,15 @@ ColumnLayout {
         id: scroll
         objectName: "transcriptScroll"
         Layout.fillWidth: true
+        Layout.fillHeight: true
         Layout.preferredHeight: 260
+        background: Rectangle { radius: UiStyle.radiusLg; color: UiStyle.colors.surface }
         Flickable {
             id: viewport
             width: scroll.availableWidth
             height: scroll.availableHeight
             contentWidth: width
-            contentHeight: editor.implicitHeight
+            contentHeight: editor.height
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             flickableDirection: Flickable.VerticalFlick
@@ -101,7 +105,9 @@ ColumnLayout {
                 id: editor
                 objectName: "transcriptText"
                 width: viewport.width
-                height: implicitHeight
+                height: Math.max(implicitHeight, viewport.height)
+                font.pixelSize: UiStyle.transcriptSize
+                rightPadding: Math.max(padding, width - leftPadding - 720)
                 readOnly: true
                 selectByMouse: true
                 persistentSelection: true

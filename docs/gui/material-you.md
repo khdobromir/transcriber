@@ -8,17 +8,20 @@ history result. Cookie fields remain in memory and are not persisted.
 
 ## Appearance
 
-Settings offers system/light/dark modes, wallpaper, a local image, four seed
-presets, a HEX color, and reduced motion. Wallpaper and system mode are separate
-integrations. The first-run defaults are wallpaper and system mode. Missing
-sources preserve the last successful seed across restarts, falling back to
+Settings offers system/light/dark modes, Tonal Spot, Expressive, Vibrant and
+Neutral schemes, wallpaper, a local image, four seed presets, a HEX color, and
+reduced motion. Scheme selection is stored independently of the seed source
+and mode. The first-run defaults are Tonal Spot, wallpaper and system mode.
+An unknown scheme ID falls back to Tonal Spot. Missing sources preserve the
+last successful seed across restarts, falling back to
 `#6750a4`. Palette calculations are local and never upload images.
 
 The pinned Material Color Utilities sources and documented portability patches
 are under `third_party/material-color-utilities`. The algorithm composites alpha
 on white in sRGB, fits inside 128 × 128, quantizes with Celebi (128 colors), scores
-one candidate, and builds light/dark Tonal Spot schemes at contrast 0.0. Decoder
-subsampling is used where supported. All semantic colors come from the same
+one candidate, and builds light/dark palettes for the selected scheme at
+contrast 0.0. Scheme changes reuse the current seed even during image analysis.
+Decoder subsampling is used where supported. All semantic colors come from the same
 scheme; selected text and keyboard focus have explicit colors.
 
 The cache contains at most 16 successful seeds and no original images. Its
@@ -53,21 +56,59 @@ Unknown mode falls back to dark. Explicit light/dark overrides detection.
 
 ## Layout and component policy
 
+The application font is Roboto Flex with system glyph fallback. Navigation
+uses the four embedded Material Symbols Rounded glyphs. Both resources are
+available offline. See [font provenance and licenses](../../third_party/README.md#gui-fonts).
+The selectable transcript uses 16 logical pixels and Qt's text line metrics.
+It has no fixed 26-pixel line box.
+
 The supported minimum client area is 720 × 420 logical pixels. All pages scroll.
 Navigation switches between 80-pixel icons and a 216-pixel labeled rail at window
-width 1000. Transcription uses two columns only at content width 844 or wider
-(400 + 24 + 420). Active operation progress and cancellation stay in the shell.
-The source, result and history selection are independent.
+width 1120. Transcription switches to two columns at 844 pixels of available
+width after insets and the scrollbar gutter. The form has a separate source
+panel and a 56-pixel start action. In two columns the form caps at 480 pixels
+and the transcript reader expands into the remaining width and height. Active
+operation progress and cancellation stay in the shell. The source, result and
+history selection are independent.
+
+History rows show the result title, status, model and a date formatted for the
+interface language. Arrow keys move the focus outline through the list. Enter
+or Space opens an available result. The viewed result keeps its tonal selection
+and checkmark when focus moves elsewhere. Opening a result focuses the reader
+and brings it into view in the single-column layout. Results are ordered
+chronologically.
+
+Models identifies the selected preset and groups installation, verification and
+recovery feedback with the download and import actions. The text describes the
+latest model operation. There is no background hash scan or per-preset verified
+badge. The shell provides the model cancel action.
+
+Settings previews the live palette with a reading surface, a primary action
+sample, a selected state and a status sample. The samples are static UI with no
+task actions. The preview wraps below the source controls in the compact layout.
 
 | Component | Implementation and state coverage |
 | --- | --- |
-| Button / navigation | Qt Quick Templates, semantic fill/ink, hover, press, checked, disabled, focus |
+| Button / navigation | Qt Quick Templates, semantic fill/ink, bounded press and selection shapes, hover state layer, disabled and focus |
+| Connected choice group | Model and appearance mode use exclusive, radio-accessible buttons with a 2-pixel gap. Tab enters at the selected option, arrows select adjacent options, and Home/End select the extremes. Shape transitions preserve all button widths |
 | Text field / transcript | Templates, outlined/container surface, selection and focus; no floating-label animation |
-| Checkbox / switch | Templates, semantic indicator; switch movement respects reduced motion |
+| Checkbox / switch | Templates, bounded indicator size and switch thumb movement with native drag tracking |
 | Combo / spin box | Templates with public popup/delegate/indicator APIs; no Material private helpers |
-| List item | Public ItemDelegate content/background; semantic hover, selection and focus |
+| History row | Public ListView and ItemDelegate; semantic hover and press layers, persistent tonal selection and a separate focus outline |
 | Dialog / card | Public Dialog/Pane with semantic surfaces; dialog enter/exit transitions disabled |
-| Progress | Template with semantic track; reduced motion uses a static indeterminate mark plus status text |
+| Progress | Rounded linear active segment, separated track and determinate stop mark. The shell represents the active operation with motion. Its duplicate indicators in task and model details show the same state statically |
+
+Controls use Material's fast spatial and effects curves with the desktop timings
+in DESIGN.md. Spatial feedback is bounded to the control and does not change hit
+areas. State layers use the current palette without interpolating semantic color
+pairs. The advanced disclosure uses a short translation after opening, so layout
+and focus settle immediately. Reduced motion applies final geometry and state
+layers immediately. Page, dialog and palette changes are immediate. This keeps
+focus handoff and contrast independent of full-surface transitions.
+Indeterminate progress sweeps only while visible, including stopping in a
+minimized window. Reduced motion displays a centered mark for unknown progress.
+Determinate progress moves only when the reported value changes. The flat
+indicator uses rectangles so a CPU transcription can share the window with it.
 
 `ComponentGallery.qml` and the GUI tests exercise normal, hover, press, focus,
 selection, disabled and reduced-motion states in both themes. Decoration opacity
@@ -80,6 +121,8 @@ validate the English catalog. Test targets include `test_theme`, `test_qml`, and
 the existing controller, process, translation and real-speech suites. The
 `TRANSCRIBE_GUI_VISUAL_DIRECTORY` variable saves reproducible component/page
 screenshots using synthetic input.
+Set `TRANSCRIBE_GUI_MOTION_DIRECTORY` for `gui_qml_materialComponentStates` to
+record numbered frames from the live component gallery for a short clip.
 
 MSVC builds retain compiled QML bytecode and use Qt's public `--only-bytecode`
 cache-generator option. Qt 6.8's script-to-C++ output otherwise triggers C4702

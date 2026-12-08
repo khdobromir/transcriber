@@ -5,6 +5,7 @@
 #include <QFutureWatcher>
 #include <QImage>
 #include <QSettings>
+#include <QStringView>
 #include <QTimer>
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
@@ -26,6 +27,7 @@ class ThemeController : public QObject, public QAbstractNativeEventFilter {
     // NOLINTNEXTLINE(performance-enum-size): Qt registration marker is SDK-generated and never stored in objects.
     QML_UNCREATABLE("Owned by Backend")
     Q_PROPERTY(QString mode READ mode WRITE setMode NOTIFY changed)
+    Q_PROPERTY(QString scheme READ scheme WRITE setScheme NOTIFY changed)
     Q_PROPERTY(QString source READ source WRITE setSource NOTIFY changed)
     Q_PROPERTY(QColor customColor READ customColor WRITE setCustomColor NOTIFY changed)
     Q_PROPERTY(QString imagePath READ imagePath WRITE setImagePath NOTIFY changed)
@@ -40,6 +42,7 @@ public:
     ~ThemeController() override;
     bool nativeEventFilter(const QByteArray&, void* message, qintptr*) override;
     QString mode() const { return mode_; }
+    QString scheme() const { return scheme_; }
     QString source() const { return source_; }
     QColor customColor() const { return custom_; }
     QString imagePath() const { return image_; }
@@ -49,13 +52,14 @@ public:
     QString status() const;
     bool analyzing() const { return watcher_.isRunning(); }
     void setMode(const QString& value);
+    void setScheme(const QString& value);
     void setSource(const QString& value);
     void setCustomColor(const QColor& value);
     void setImagePath(const QString& value);
     void setReducedMotion(bool value);
     Q_INVOKABLE void chooseImage(const QUrl& url);
     Q_INVOKABLE void refresh();
-    static QVariantMap palette(const QColor& seed, bool dark);
+    static QVariantMap palette(const QColor& seed, bool dark, QStringView variant = u"tonal-spot");
     static QColor imageSeed(QImage image);
     static ThemeResult readImage(const QString& path);
     static ThemeResult decodeImage(const QByteArray& bytes);
@@ -64,7 +68,7 @@ signals:
 
 private:
     QSettings& settings_;
-    QString tools_, omarchy_, mode_, source_, image_, error_, signature_;
+    QString tools_, omarchy_, mode_, scheme_, source_, image_, error_, signature_;
     QColor custom_, seed_;
     bool reduced_ = false, pending_ = false, stopped_ = false;
     quint64 generation_ = 0, runningGeneration_ = 0;
@@ -77,6 +81,7 @@ private:
     void schedule();
     void resolve();
     void applySeed(const QColor& color);
+    void updatePalettes();
     void save();
     void watch(const QString& path);
 };

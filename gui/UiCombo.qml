@@ -24,7 +24,7 @@ T.ComboBox {
         width: control.width; height: 48
         text: control.textAt(index)
         highlighted: control.highlightedIndex === index
-        contentItem: Text { text: option.text; color: UiStyle.colors.onSurface; font: control.font; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
+        contentItem: Text { text: option.text; color: option.highlighted ? UiStyle.colors.onSecondaryContainer : UiStyle.colors.onSurface; font: control.font; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
         background: Rectangle { radius: 8; color: option.highlighted ? UiStyle.colors.secondaryContainer : UiStyle.colors.surfaceContainerHigh }
     }
     popup: Popup {

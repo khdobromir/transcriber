@@ -12,9 +12,9 @@ The desktop GUI and independent CLI save text and subtitles as **TXT, SRT and VT
 
 ## Demo
 
-![Transcribe v0.5.0 showing a completed result and the recognized Russian text](docs/assets/transcription.png)
+![Transcribe with Material 3 Expressive showing a completed result and the recognized Russian text](docs/assets/transcription-expressive.png)
 
-A completed result from a public 30-second recording, displayed in the v0.5.0 GUI.
+A completed result from a public 30-second recording, opened in the current GUI.
 [Source recording, parameters and full TXT/SRT/VTT](docs/assets/demo/README.md).
 This demonstrates the application; speed and accuracy will vary with other recordings.
 
@@ -112,8 +112,13 @@ transcribe --list-languages
 - **Models:** `small`, `medium`, `turbo`; SHA-256 verified download/import, Silero VAD.
 - **Recognition:** manual or automatic language selection, live partial text, progress, approximate ETA, cancellation and CPU parallelism controls.
 - **Export:** TXT, SRT, VTT and a separate result directory for each run.
-- **GUI:** history, Russian and English languages, preserved reading position; Material You / Material 3,
-  light/dark themes, wallpaper or image palettes and reduced motion.
+- **GUI:** adaptive transcription workspace with an expanding reader, history,
+  Russian and English languages, and preserved reading position when recognition stops.
+  Material 3 Expressive offers light and dark modes, four color schemes,
+  wallpaper or image palettes, and a reduced-motion mode. Connected buttons
+  provide direct selection of the model and appearance mode. Settings offers a
+  live palette preview, and saved results can be opened from History with the keyboard.
+  [Appearance and language](docs/user/guide.md#appearance-and-language).
 
 ## Local processing and data
 
@@ -141,7 +146,8 @@ allow offline use; import the recognition model and VAD before an offline first 
 
 **How fast is it, and how much RAM is needed?** This depends on CPU, model, recording and parallelism.
 `medium` may run slower than real time; each extra worker loads its own model.
-ETA is approximate, and names, terms and formulas in the transcript need review.
+ETA estimates the time left in recognition. Names, terms and formulas in the
+transcript need review.
 
 **Which model should I use, and what is VAD?** Start with `small`; `medium` and `turbo` offer other
 resource/quality tradeoffs on your recording. VAD detects speech regions, is enabled by default

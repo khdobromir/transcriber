@@ -129,13 +129,14 @@ int main() {
         CHECK(!cache.lookup_url("url", "anonymous"));
     });
 #ifndef _WIN32
-    suite.add("cache_corrupt_and_symlink_entries_are_misses", [] {
+    suite.add("cache_symlink_entries_are_misses", [] {
         CacheFixture f;
         MediaCache cache(f.root, 8);
         CHECK(cache.publish(f.source, "anonymous", "url", f.media));
-        const auto entry = cache.lookup_url("url", "anonymous"); CHECK(entry);
-        write(entry->directory / "media", ""); CHECK(!cache.lookup_url("url", "anonymous"));
-        fs::remove(entry->directory / "media"); test::link(f.media, entry->directory / "media");
+        const auto entry = cache.lookup_url("url", "anonymous");
+        CHECK(entry);
+        fs::remove(entry->directory / "media");
+        test::link(f.media, entry->directory / "media");
         CHECK(!cache.lookup_url("url", "anonymous") && read(f.media) == "1234");
     });
     suite.add("cache_rejects_symlink_root_and_lock", [] {

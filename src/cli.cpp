@@ -1,5 +1,6 @@
 #include "message.hpp"
 #include "cli.hpp"
+#include "model_filenames.hpp"
 #include <algorithm>
 #include <array>
 #include <charconv>
@@ -11,13 +12,6 @@
 
 namespace fs = std::filesystem;
 namespace transcribe {
-std::string preset(std::string_view name) {
-    if (name == "small") return "small-q5_1";
-    if (name == "medium") return "medium-q5_0";
-    if (name == "turbo") return "large-v3-turbo-q5_0";
-    return std::string(name);
-}
-
 std::string read_line(const fs::path& path) {
     std::ifstream stream(path);
     std::string line;
@@ -41,6 +35,12 @@ void require_file(const fs::path& path, const Message& hint) {
 }
 
 namespace {
+const char* preset_filename(std::string_view name) {
+    if (name == "small") return model_filenames::small;
+    if (name == "medium") return model_filenames::medium;
+    if (name == "turbo") return model_filenames::turbo;
+    return nullptr;
+}
 bool consumes_value(std::string_view arg) {
     return arg == "--model" || arg == "--language" || arg == "--threads" || arg == "--chunks" || arg == "--jobs" ||
            arg == "--out" || arg == "--cache-dir" || arg == "--cache-limit-gib" ||
@@ -126,18 +126,16 @@ Inputs validate_inputs(const Options& o, const ValidationPaths& paths) {
 #endif
     }
     const std::string selected = o.model.empty() ? read_line(absolute(root) / "default-model") : o.model;
-    const bool built_in = selected == "small" || selected == "medium" || selected == "turbo";
-    files.model = built_in
-                      ? absolute(root) / "models" / ("ggml-" + preset(selected) + ".bin")
-                      : absolute(utf8_path(selected));
-    files.model_selection = built_in ? selected : path_utf8(files.model);
+    const auto* filename = preset_filename(selected);
+    files.model = filename ? absolute(root) / "models" / filename : absolute(utf8_path(selected));
+    files.model_selection = filename ? selected : path_utf8(files.model);
 #ifdef _WIN32
     require_file(files.model, Message{"Скачайте или импортируйте модель на вкладке «Модели» в GUI", "Download or import a model on the Models tab in the GUI"});
 #else
     require_file(files.model, portable || o.machine ? Message{"Скачайте или импортируйте модель на вкладке «Модели» в GUI", "Download or import a model on the Models tab in the GUI"} : Message{"Скачай модель: bash scripts/download-model.sh small|medium|turbo", "Download a model: bash scripts/download-model.sh small|medium|turbo"});
 #endif
     validate_model_language(files.model, o.language);
-    files.vad_model = absolute(root) / "models/ggml-silero-v6.2.0.bin";
+    files.vad_model = absolute(root) / "models" / model_filenames::vad;
     if (o.vad) require_file(files.vad_model, portable || o.machine ? Message{"Скачайте или импортируйте VAD на вкладке «Модели» либо отключите VAD", "Download or import VAD on the Models tab, or disable VAD"} : Message{"Повтори установку или добавь --no-vad", "Repeat installation or add --no-vad"});
     files.url = o.input.starts_with("https://") || o.input.starts_with("http://");
     if (portable) {

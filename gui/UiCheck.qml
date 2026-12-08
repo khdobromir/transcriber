@@ -7,12 +7,24 @@ T.CheckBox {
     implicitWidth: implicitContentWidth + 44; implicitHeight: 44
     leftPadding: 40; rightPadding: 4; hoverEnabled: true
     font.pixelSize: 14
+    readonly property bool animateFeedback: visible && enabled && !UiStyle.reducedMotion
     indicator: Rectangle {
+        readonly property real scaleTarget: control.down ? 0.86 : 1
+        property real animatedScale: scaleTarget
         x: 8; y: (control.height - height) / 2; width: 22; height: 22; radius: 6
+        scale: control.animateFeedback ? animatedScale : scaleTarget
         color: control.checked ? UiStyle.colors.primary : "transparent"
         border.width: control.visualFocus ? 3 : 2; border.color: control.visualFocus || control.checked ? UiStyle.colors.primary : UiStyle.colors.outline
         opacity: control.enabled ? 1 : 0.45
         Text { anchors.centerIn: parent; text: "✓"; color: UiStyle.colors.onPrimary; visible: control.checked; font.pixelSize: 16 }
+        Behavior on animatedScale {
+            enabled: control.animateFeedback
+            NumberAnimation {
+                duration: UiStyle.pressDuration
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: UiStyle.fastSpatial
+            }
+        }
     }
     contentItem: Text {
         text: control.text; font: control.font; color: UiStyle.colors.onSurface

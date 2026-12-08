@@ -2,7 +2,10 @@
 #include "platform.hpp"
 #include "cpp/dynamiccolor/material_dynamic_colors.h"
 #include "cpp/quantize/celebi.h"
+#include "cpp/scheme/scheme_expressive.h"
+#include "cpp/scheme/scheme_neutral.h"
 #include "cpp/scheme/scheme_tonal_spot.h"
+#include "cpp/scheme/scheme_vibrant.h"
 #include "cpp/score/score.h"
 #include <QBuffer>
 #include <QColorSpace>
@@ -29,6 +32,13 @@
 namespace {
 constexpr auto fallback = QRgb{0xff6750a4};
 constexpr auto cacheVersion = "mcu-dd62982-std-rng-v2-srgb-white-128-celebi128-score1-tonal0";
+QString normalizedScheme(const QString& id) {
+    if (id == "expressive" || id == "vibrant" || id == "neutral") return id;
+    return QStringLiteral("tonal-spot");
+}
+QString imageSignature(const QFileInfo& info, const QString& canonicalPath) {
+    return canonicalPath + '\n' + QString::number(info.size()) + '\n' + QString::number(info.lastModified().toMSecsSinceEpoch());
+}
 QString field(const QString& text, const char* key) {
     const QRegularExpression expression("(?:^|\\n)\\s*" + QString::fromLatin1(key) + R"(\s*=\s*["']?([^"'\s#]+))");
     return expression.match(text).captured(1);
@@ -119,9 +129,15 @@ ThemeResult videoFrame(const QString& path, const QDir& tools, const std::shared
 }
 } // namespace
 
-QVariantMap ThemeController::palette(const QColor& seed, bool dark) {
+QVariantMap ThemeController::palette(const QColor& seed, bool dark, QStringView variant) {
     namespace m = material_color_utilities;
-    const m::SchemeTonalSpot scheme(m::Hct(seed.rgba()), dark, 0.0);
+    const m::Hct hct(seed.rgba());
+    const auto scheme = [&]() -> m::DynamicScheme {
+        if (variant == u"expressive") return m::SchemeExpressive(hct, dark, 0.0);
+        if (variant == u"vibrant") return m::SchemeVibrant(hct, dark, 0.0);
+        if (variant == u"neutral") return m::SchemeNeutral(hct, dark, 0.0);
+        return m::SchemeTonalSpot(hct, dark, 0.0);
+    }();
     using C = m::MaterialDynamicColors;
     QVariantMap result;
     const auto add = [&](const QString& name, m::DynamicColor color) { result.insert(name, QColor::fromRgba(color.GetArgb(scheme))); };
@@ -211,6 +227,7 @@ ThemeController::ThemeController(QSettings& settings, const QString& tools, QObj
 #endif
     mode_ = settings_.value("ui/appearance/mode", "system").toString();
     if (mode_ != "light" && mode_ != "dark") mode_ = "system";
+    scheme_ = normalizedScheme(settings_.value("ui/appearance/scheme").toString());
     source_ = settings_.value("ui/appearance/source", "wallpaper").toString();
     if (source_ != "image" && source_ != "color") source_ = "wallpaper";
     image_ = settings_.value("ui/appearance/image").toString();
@@ -228,7 +245,18 @@ ThemeController::ThemeController(QSettings& settings, const QString& tools, QObj
     connect(&retry_, &QTimer::timeout, this, [this] { ++generation_; signature_.clear(); debounce_.start(); });
     connect(&poll_, &QTimer::timeout, this, &ThemeController::resolve);
     connect(&files_, &QFileSystemWatcher::fileChanged, this, [this] { schedule(); });
-    connect(&files_, &QFileSystemWatcher::directoryChanged, this, [this] { schedule(); });
+    const auto settingsDirectory = QFileInfo(settings_.fileName()).absolutePath();
+    connect(&files_, &QFileSystemWatcher::directoryChanged, this, [this, settingsDirectory](const QString& directory) {
+        // Saving settings can also change the directory containing a custom image.
+        if (directory == settingsDirectory && source_ == "image" && !signature_.isEmpty()) {
+            const QFileInfo info(image_);
+            if (info.isReadable() && files_.files().contains(image_) && imageSignature(info, info.canonicalFilePath()) == signature_) {
+                if (mode_ == "system") emit changed();
+                return;
+            }
+        }
+        schedule();
+    });
     if (auto* app = qobject_cast<QGuiApplication*>(QCoreApplication::instance())) {
         connect(app->styleHints(), &QStyleHints::colorSchemeChanged, this, [this] { emit changed(); });
         connect(app, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) { if (state == Qt::ApplicationActive) resolve(); });
@@ -281,6 +309,7 @@ ThemeController::~ThemeController() {
 }
 void ThemeController::save() {
     settings_.setValue("ui/appearance/mode", mode_);
+    settings_.setValue("ui/appearance/scheme", scheme_);
     settings_.setValue("ui/appearance/source", source_);
     settings_.setValue("ui/appearance/color", custom_.name());
     settings_.setValue("ui/appearance/image", image_);
@@ -290,6 +319,14 @@ void ThemeController::save() {
 void ThemeController::setMode(const QString& value) {
     if ((value != "system" && value != "light" && value != "dark") || value == mode_) return;
     mode_ = value;
+    save();
+    emit changed();
+}
+void ThemeController::setScheme(const QString& value) {
+    const auto next = normalizedScheme(value);
+    if (next == scheme_) return;
+    scheme_ = next;
+    updatePalettes();
     save();
     emit changed();
 }
@@ -324,10 +361,13 @@ void ThemeController::setReducedMotion(bool value) {
 void ThemeController::applySeed(const QColor& color) {
     if (seed_ == color && !lightColors_.isEmpty()) return;
     seed_ = color;
-    lightColors_ = palette(seed_, false);
-    darkColors_ = palette(seed_, true);
+    updatePalettes();
     settings_.setValue("ui/appearance/lastSeed", seed_.name());
     settings_.sync();
+}
+void ThemeController::updatePalettes() {
+    lightColors_ = palette(seed_, false, scheme_);
+    darkColors_ = palette(seed_, true, scheme_);
 }
 bool ThemeController::dark() const {
     if (mode_ != "system") return mode_ == "dark";
@@ -423,7 +463,7 @@ void ThemeController::resolve() {
         return;
     }
     path = info.canonicalFilePath();
-    const auto signature = path + info.canonicalFilePath() + QString::number(info.size()) + QString::number(info.lastModified().toMSecsSinceEpoch());
+    const auto signature = imageSignature(info, path);
     if (watcher_.isRunning()) {
         if (signature != signature_) {
             ++generation_;
