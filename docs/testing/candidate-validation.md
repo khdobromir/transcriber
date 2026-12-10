@@ -8,10 +8,13 @@ and [pre-modernization guidance](../archive/candidate-validation-before-moderniz
 
 ## Exact source and final artifacts
 
-After the last source/dependency/packaging change, dispatch CI and Linux portable
-on the candidate branch with `real_smoke=true`, and run Real Whisper smoke.
-Inspect actual steps: a green run with skipped real checks is insufficient.
-PR CI normally tests a merge tree; record the source SHA actually executed.
+After the last source/dependency/packaging change, the PR into `master` runs
+CI, Linux portable and Real Whisper smoke against the proposed merge tree, with
+real checks enabled. For a candidate branch without a PR, dispatch CI and Linux
+portable with `real_smoke=true` and run Real Whisper smoke manually. Inspect
+actual steps: a green run with skipped real checks is insufficient. Record the
+source SHA actually executed; for final `master` SHA checks, follow the
+[release procedure](../build/releasing.md#automated-package-evidence).
 Package manifests include source/version/fingerprint and dirty flag. ZIP
 validation records the SHA-256 of the inner application ZIP, not the GitHub
 artifact container digest. Clean checks use the same final AppImage bytes.
