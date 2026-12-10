@@ -24,6 +24,7 @@ cookies*.txt
 .agents/
 /VALIDATION.md
 /docs/RELEASING.md
+*.html
 
 # Local caches, outputs and preserved cleanup material
 /.cache/
