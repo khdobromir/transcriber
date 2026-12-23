@@ -1,6 +1,7 @@
 """Exercise the candidate setup on a disposable native Windows user profile only."""
 import argparse
 import ctypes
+import csv
 from ctypes import wintypes
 import json
 from pathlib import Path
@@ -139,6 +140,39 @@ def main():
         uninstall(default, root / "uninstall-default.log")
         require(not start.exists() and not fresh.exists(), "Default uninstall left owned files")
 
+        empty = root / "Пустая папка 😀"
+        empty.mkdir()
+        for fault, log_message in [("attributes-denied", "Cannot inspect folder attributes (5)"),
+                                   ("enumeration-interrupted", "Cannot finish folder enumeration (5)")]:
+            run_setup(root / "negative.exe", fault, empty, (f"/fixture={fault}",), expected=7)
+            require(log_message in (root / f"{fault}.log").read_text(encoding="utf-8-sig"),
+                    f"{fault}: did not exercise the intended inspection failure")
+        require(not key_exists(UNINSTALL) and not list(empty.iterdir()), "Inspection error wrote installation files")
+        junction = root / "Junction"
+        subprocess.run(f'cmd.exe /d /c mklink /J "{junction}" "{empty}"', check=True, timeout=30)
+        try:
+            run_setup(args.setup, "refuse-junction", junction, expected=7)
+            require(not list(empty.iterdir()), "Setup followed junction")
+        finally:
+            junction.rmdir()
+
+        sid = next(csv.reader(subprocess.check_output(["whoami.exe", "/user", "/fo", "csv", "/nh"],
+                                                     text=True, timeout=30).splitlines()))[1]
+        # Deny only FILE_LIST_DIRECTORY; the folder's attributes remain readable.
+        acl = ["icacls.exe", empty]
+        subprocess.run([*acl, "/deny", f"*{sid}:(RD)"], check=True, timeout=30)
+        try:
+            run_setup(args.setup, "refuse-denied-list", empty, expected=7)
+            require("Cannot start folder enumeration (5)" in
+                    (root / "refuse-denied-list.log").read_text(encoding="utf-8-sig"),
+                    "ACL test did not reach actual access-denied enumeration")
+        finally:
+            subprocess.run([*acl, "/remove:d", f"*{sid}"], check=True, timeout=30)
+        require(not key_exists(UNINSTALL) and not list(empty.iterdir()), "ACL failure wrote installation files")
+        run_setup(root / "previous.exe", "existing-empty", empty)
+        require(installed_root(empty, "0.0.0").is_dir(), "Setup refused a confirmed empty Unicode folder")
+        uninstall(empty, root / "uninstall-empty.log")
+
         portable = root / "Portable"
         (portable / "bin").mkdir(parents=True)
         marker = portable / "bin/transcribe-gui.exe"
@@ -214,7 +248,7 @@ def main():
             registered = registry_value(UNINSTALL, "InstallLocation")
             if registered:
                 destination = Path(registered[0])
-                require(destination in (custom, default), "Refusing to clean an unexpected installation")
+                require(destination in (custom, default, root / "Пустая папка 😀"), "Refusing to clean an unexpected installation")
                 uninstall(destination, root / "cleanup.log")
         finally:
             with winreg.CreateKey(winreg.HKEY_CURRENT_USER, ENVIRONMENT) as handle:

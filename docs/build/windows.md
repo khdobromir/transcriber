@@ -40,7 +40,9 @@ stage canonical names and publish matching source materials before the binaries.
 Setup is per-user, defaults to `%LOCALAPPDATA%\Programs\Transcribe` and
 accepts a custom empty local directory (Unicode and spaces supported). It refuses
 an existing portable or unrelated nonempty directory, and roots/paths through
-junctions and symbolic links. Upgrade or same-version repair uses the existing
+junctions and symbolic links. If setup cannot inspect the folder or an ancestor
+(including an access-denied or interrupted directory listing), it refuses to
+write there and logs the Windows error. Upgrade or same-version repair uses the existing
 installation path; uninstall first to relocate or downgrade. A stable AppId
 provides a single Installed Apps entry. Start Menu is included; desktop shortcut
 and user PATH are opt-in. The Finish page can launch the GUI. English and Russian

@@ -63,6 +63,8 @@ en.UnsupportedWindows=Transcribe requires Windows 11 x64.
 ru.UnsupportedWindows=Для Transcribe требуется Windows 11 x64.
 en.EmptyFolder=Choose an empty local folder. Setup will not overwrite a portable copy or an unrelated directory.
 ru.EmptyFolder=Выберите пустую локальную папку. Установщик не будет перезаписывать переносную копию или постороннюю папку.
+en.DirectoryInspection=Setup could not inspect the installation folder or its parent. Check access permissions and the setup log, or choose another local folder.
+ru.DirectoryInspection=Не удалось проверить папку установки или её родительскую папку. Проверьте права доступа и журнал установки либо выберите другую локальную папку.
 en.ExistingFolder=This version must be installed in the existing Transcribe installation folder: %1
 ru.ExistingFolder=Эту версию нужно установить в существующую папку Transcribe: %1
 en.OlderVersion=An older version cannot replace Transcribe %1. Uninstall Transcribe first; your data will be kept.
@@ -98,6 +100,19 @@ const
   IntegrationKey = 'Software\Transcribe\{#AppId}';
   EnvironmentKey = 'Environment';
 
+  InvalidAttributes = $FFFFFFFF;
+  FileNotFound = 2;
+  NoMoreFiles = 18;
+
+type
+  TDirectoryState = (dsUnknown, dsUnsafe, dsAbsent, dsDirectory, dsEmpty, dsNonempty);
+  TWin32FindData = record
+    Attributes, CreationLow, CreationHigh, AccessLow, AccessHigh,
+      WriteLow, WriteHigh, SizeHigh, SizeLow, Reserved0, Reserved1: Cardinal;
+    Name: array[0..259] of Char;
+    AlternateName: array[0..13] of Char;
+  end;
+
 var
   Slot, PreviousDir, PreviousVersion, PreviousIcon: String;
 
@@ -105,6 +120,14 @@ function MoveFileEx(Existing, NewName: String; Flags: Cardinal): Boolean;
   external 'MoveFileExW@kernel32.dll stdcall';
 function GetFileAttributes(FileName: String): Cardinal;
   external 'GetFileAttributesW@kernel32.dll stdcall';
+function DriveType(Root: String): Cardinal;
+  external 'GetDriveTypeW@kernel32.dll stdcall';
+function FirstFile(Pattern: String; var Item: TWin32FindData): THandle;
+  external 'FindFirstFileW@kernel32.dll stdcall';
+function NextFile(Handle: THandle; var Item: TWin32FindData): Boolean;
+  external 'FindNextFileW@kernel32.dll stdcall';
+function CloseFind(Handle: THandle): Boolean;
+  external 'FindClose@kernel32.dll stdcall';
 function RegGetValue(Key: LongWord; Subkey, Value: String; Flags: LongWord;
   var ValueType: LongWord; Data: LongWord; var Size: LongWord): LongInt;
   external 'RegGetValueW@advapi32.dll stdcall';
@@ -179,47 +202,90 @@ begin
       ((NewStage = OldStage) and (NewNumber < OldNumber))));
 end;
 
-function EmptyDir(const Dir: String): Boolean;
+function InspectDirectory(const Dir: String): TDirectoryState;
 var
-  Item: TFindRec;
+  Attr, Error, Drive: Cardinal;
+  Name: String;
 begin
-  Result := True;
-  if FindFirst(AddBackslash(Dir) + '*', Item) then begin
-    try
-      repeat
-        if (Item.Name <> '.') and (Item.Name <> '..') then begin
-          Result := False;
-          exit;
-        end;
-      until not FindNext(Item);
-    finally
-      FindClose(Item);
-    end;
+  Result := dsUnsafe;
+  if (Length(Dir) < 3) or (Copy(Dir, 2, 2) <> ':\') or
+     (Pos(';', Dir) <> 0) or (Pos('%', Dir) <> 0) then exit;
+  if Length(Dir) > 3 then begin
+    Name := ExtractFileName(Dir);
+    if Name = '' then exit;
+    if (Name[Length(Name)] = '.') or (Name[Length(Name)] = ' ') then exit;
+    Result := InspectDirectory(ExtractFileDir(Dir));
+    if Result <> dsDirectory then exit;
+  end else begin
+    Drive := DriveType(Dir);
+    if (Drive <> 2) and (Drive <> 3) and (Drive <> 6) then exit;
   end;
+  Attr := GetFileAttributes(Dir);
+  Error := DllGetLastError;
+#ifdef LifecycleFixture
+  if (CompareText(Dir, WizardDirValue) = 0) and (ExpandConstant('{param:fixture|}') = 'attributes-denied') then begin
+    Attr := InvalidAttributes;
+    Error := 5; { ERROR_ACCESS_DENIED }
+  end;
+#endif
+  if Attr = InvalidAttributes then begin
+    if (Error = FileNotFound) and (Length(Dir) > 3) then Result := dsAbsent
+    else begin
+      Log(Format('Cannot inspect folder attributes (%d): %s', [Error, Dir]));
+      Result := dsUnknown;
+    end;
+  end else if (Attr and $410) = $10 then Result := dsDirectory
+  else Result := dsUnsafe;
 end;
 
-function SafeLocalDir(Dir: String): Boolean;
+function InspectContents(const Dir: String): TDirectoryState;
 var
-  Attr: Cardinal;
+  Handle: THandle;
+  Item: TWin32FindData;
+  Error: Integer;
 begin
-  Result := False;
-  if (Length(Dir) < 4) or (Copy(Dir, 2, 2) <> ':\') or
-     (Pos(';', Dir) <> 0) or (Pos('%', Dir) <> 0) then exit;
-  while Length(Dir) > 3 do begin
-    Attr := GetFileAttributes(Dir);
-    if (Attr <> $FFFFFFFF) and ((Attr and $410) <> $10) then exit;
-    Dir := ExtractFileDir(Dir);
+  Result := dsUnknown;
+  Handle := FirstFile(AddBackslash(Dir) + '*', Item);
+  if Handle = THandle(-1) then begin
+    Error := DllGetLastError;
+    { FindFirstFile returns FILE_NOT_FOUND if the search has no matches. }
+    if (Error = FileNotFound) and (InspectDirectory(Dir) = dsDirectory) then Result := dsEmpty
+    else Log(Format('Cannot start folder enumeration (%d): %s', [Error, Dir]));
+    exit;
   end;
-  Result := True;
+  try
+    repeat
+      if not ((Item.Name[0] = '.') and ((Item.Name[1] = #0) or
+          ((Item.Name[1] = '.') and (Item.Name[2] = #0)))) then begin
+        Result := dsNonempty;
+        exit;
+      end;
+    until not NextFile(Handle, Item);
+    Error := DllGetLastError;
+#ifdef LifecycleFixture
+    if ExpandConstant('{param:fixture|}') = 'enumeration-interrupted' then Error := 5;
+#endif
+    if Error = NoMoreFiles then Result := dsEmpty
+    else Log(Format('Cannot finish folder enumeration (%d): %s', [Error, Dir]));
+  finally
+    CloseFind(Handle);
+  end;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Dir: String;
+  State, SlotState: TDirectoryState;
 begin
   Dir := RemoveBackslashUnlessRoot(WizardDirValue);
   Result := CustomMessage('EmptyFolder');
-  if not SafeLocalDir(Dir) or (GetFileAttributes(AddBackslash(Dir) + Slot) <> $FFFFFFFF) then exit;
+  State := InspectDirectory(Dir);
+  SlotState := InspectDirectory(AddBackslash(Dir) + Slot);
+  if (State = dsUnknown) or (SlotState = dsUnknown) then begin
+    Result := CustomMessage('DirectoryInspection');
+    exit;
+  end;
+  if (Length(Dir) <= 3) or (State = dsUnsafe) or (SlotState <> dsAbsent) then exit;
   if PreviousDir <> '' then begin
     if CompareText(Dir, PreviousDir) <> 0 then begin
       Result := FmtMessage(CustomMessage('ExistingFolder'), [PreviousDir]);
@@ -229,7 +295,11 @@ begin
       Result := FmtMessage(CustomMessage('OlderVersion'), [PreviousVersion]);
       exit;
     end;
-  end else if not EmptyDir(Dir) then exit;
+  end else if State = dsDirectory then begin
+    State := InspectContents(Dir);
+    if State = dsUnknown then Result := CustomMessage('DirectoryInspection');
+    if State <> dsEmpty then exit;
+  end;
   Result := '';
 end;
 
