@@ -27,7 +27,12 @@ It neither installs the application nor publishes a Release by default.
 
 `-TestInstaller` **requires a disposable Windows user or VM** without any
 Transcribe installation or shortcuts. It exercises HKCU, the Start Menu,
-desktop, installed CLI/GUI and uninstaller. Do not use it on your personal account.
+desktop, installed CLI/GUI and uninstaller. The harness requires explicit
+confirmation from `-TestInstaller`, verifies native Known Folders against the
+profile, and refuses pre-existing data or installer paths. It seeds synthetic
+settings, saved history, model placeholders and transcripts in the actual default
+locations; use a fresh profile for each run. Portable ZIP smoke uses temporary
+explicit data/settings overrides. Do not use `-TestInstaller` on your personal account.
 
 `dist` receives a version/source/run ZIP and setup EXE, their manifest/validation
 JSON and retained `.build-inputs.tar.gz`. The sidecars tie both binaries to the

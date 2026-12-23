@@ -288,7 +288,7 @@ $SetupValidation = [ordered]@{
 }
 if ($TestInstaller) {
     Invoke-Checked python @("$Project\tests\smoke_windows_installer.py", $Setup, $Zip, $ISCC,
-        "$Stage\installer-test", "$Build\Release\test_backend_probe.dll", "$Build\Release\test_backend_dependency.dll", $Identity.source)
+        "$Stage\installer-test", "$Build\Release\test_backend_probe.dll", "$Build\Release\test_backend_dependency.dll", $Identity.source, '--disposable-profile')
     $SetupValidation.installer_lifecycle = $true
 }
 $SetupValidation | ConvertTo-Json -Depth 8 | Set-Content ($Setup + '.validation.json') -Encoding utf8

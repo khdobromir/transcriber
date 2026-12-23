@@ -4,6 +4,7 @@ import ctypes
 import csv
 from ctypes import wintypes
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -12,6 +13,7 @@ import winreg
 import zipfile
 
 from package_archive import digest, verify_payload
+from windows_smoke_data import probe_cli, probe_gui, seed_data, verify_data
 
 APP_ID = "31cf078e-25eb-490a-b21b-6e06896b905b"
 UNINSTALL = rf"Software\Microsoft\Windows\CurrentVersion\Uninstall\{APP_ID}_is1"
@@ -86,16 +88,33 @@ def main():
     for arg in ("setup", "archive", "iscc", "workspace", "backend-probe", "backend-dependency"):
         parser.add_argument(arg.replace("-", "_"), type=Path)
     parser.add_argument("source")
+    parser.add_argument("--disposable-profile", action="store_true", required=True,
+                        help="Confirm that native Known Folders and HKCU belong to a disposable profile")
     args = parser.parse_args()
     root = args.workspace.resolve()
     root.mkdir(exist_ok=False)
     custom = root / "Проверка 😀 custom"
-    default = folder(28) / "Programs" / "Transcribe"
-    start = folder(2) / "Transcribe.lnk"
-    desktop = folder(16) / "Transcribe.lnk"
-    require(not any(p.exists() for p in (default, start, desktop)) and
+    profile, local, programs, desktop_dir = (folder(csidl) for csidl in (40, 28, 2, 16))
+    require(Path(os.environ["USERPROFILE"]).resolve() == profile.resolve()
+            and Path(os.environ["LOCALAPPDATA"]).resolve() == local.resolve()
+            and not any(os.environ.get(key) for key in ("TRANSCRIBE_HOME", "TRANSCRIBE_GUI_SETTINGS_FILE")),
+            "Installer test needs the disposable profile with no Transcribe data overrides")
+    for directory in (local, programs, desktop_dir):
+        require(directory.is_relative_to(profile) and directory.resolve().is_relative_to(profile.resolve()),
+                f"Refusing a Known Folder redirected outside the disposable profile: {directory}")
+    default = local / "Programs" / "Transcribe"
+    start = programs / "Transcribe.lnk"
+    desktop = desktop_dir / "Transcribe.lnk"
+    data, results = local / "Transcribe", profile / "Transcriptions"
+    # Qt 6.8.3 uses FOLDERID_LocalAppData followed by organization/application.
+    settings = data / "Transcribe/settings.ini"
+    require(not any(os.path.lexists(p)
+                    for p in (default, start, desktop, data, results)) and
             not any(key_exists(k) for k in (UNINSTALL, INTEGRATION)),
             "Installer test requires a disposable profile without an existing Transcribe installation or shortcuts")
+    # These default data roots must be new; seed before any setup or uninstall.
+    history = root / "external-history"
+    sentinels = seed_data(data, settings, results, history)
     original_path = registry_value(ENVIRONMENT, "Path")
     before_setup = digest(args.setup)
     with zipfile.ZipFile(args.archive) as z:
@@ -107,6 +126,7 @@ def main():
         mode = ["/SILENT", *SILENT[1:]] if visible else SILENT
         run = subprocess.run([exe, *mode, f"/LOG={root / (label + '.log')}", *extra, *options], timeout=240)
         require(run.returncode == expected, f"{label}: expected exit {expected}, got {run.returncode}")
+        verify_data(sentinels)
 
     fixture = root / "fixture"
     (fixture / "bin/tools").mkdir(parents=True)
@@ -155,6 +175,7 @@ def main():
         require(start.is_file() and not desktop.exists(), "Default shortcut tasks are wrong")
         uninstall(default, root / "uninstall-default.log")
         require(not start.exists() and not fresh.exists(), "Default uninstall left owned files")
+        verify_data(sentinels)
 
         empty = root / "Пустая папка 😀"
         empty.mkdir()
@@ -242,6 +263,7 @@ def main():
         require(not previous_uninstaller.exists() and not old.exists() and not start.exists() and not desktop.exists()
                 and registry_value(ENVIRONMENT, "Path") == (baseline, winreg.REG_EXPAND_SZ),
                 "Recovered previous installation could not uninstall normally")
+        verify_data(sentinels)
         run_setup(root / "previous.exe", "previous-reinstalled", custom, ("/LANG=ru", "/TASKS=userpath,desktopicon"))
         old = installed_root(custom, "0.0.0")
         old_registration = registry_values(UNINSTALL)
@@ -251,12 +273,10 @@ def main():
         old_slots = sorted(custom.glob("application-*"))
         old_path = (f"{baseline};{old / 'bin'}", winreg.REG_EXPAND_SZ)
         fail_uninstall_log("uninstall-log-before-retry")
-        sentinels = [custom / "unrelated.txt", old / "user-file.txt", root / "user-data/Transcriptions/result.txt",
-                     root / "user-data/settings.ini", root / "user-data/models/model.placeholder",
-                     root / "user-data/history.json"]
-        for path in sentinels:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(b"keep my data")
+        for path in (custom / "unrelated.txt", old / "user-file.txt"):
+            with path.open("xb") as stream:
+                stream.write(b"Unrelated file owned by the user.\n")
+            sentinels[path] = b"Unrelated file owned by the user.\n"
         for outcome in ("cancel", "fail"):
             run_setup(root / "negative.exe", outcome, custom, (f"/fixture={outcome}",), expected=5,
                       visible=outcome == "cancel")
@@ -295,11 +315,16 @@ def main():
         subprocess.run([sys.executable, Path(__file__).with_name("smoke_windows_package.py"), args.archive, args.source,
                         "--installed", current, "--backend-probe", args.backend_probe,
                         "--backend-dependency", args.backend_dependency], check=True, timeout=180)
+        environment = dict(os.environ, PATH=os.environ["SystemRoot"] + "\\System32")
+        probe_cli(current / "bin", root, environment, data, results)
+        verify_data(sentinels)
+        probe_gui(current / "bin", root, environment, settings, history)
+        sentinels[settings] = settings.read_bytes()  # Keep the new history written by the app.
         uninstall(custom, root / "uninstall-custom.log")
         require(not start.exists() and not desktop.exists() and not key_exists(INTEGRATION), "Uninstall left integration")
         require(registry_value(ENVIRONMENT, "Path") == (baseline, winreg.REG_EXPAND_SZ), "Uninstall did not restore PATH")
         require(not current.exists() and not (old / "bin/transcribe-gui.exe").exists(), "Uninstall left owned payload")
-        require(all(p.read_bytes() == b"keep my data" for p in sentinels), "Uninstall removed or modified user data")
+        verify_data(sentinels)
         require(digest(args.setup) == before_setup, "Setup changed during testing")
     finally:
         try:

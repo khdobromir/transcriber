@@ -7,6 +7,7 @@ import ctypes
 import xml.etree.ElementTree as ET
 from package_archive import extract_verified, verify_payload, digest
 from pe_policy import dependent_load_flags
+from windows_smoke_data import probe_cli, probe_gui, seed_data, verify_data
 from check_ytdlp_plugins import check as check_plugins
 import subprocess
 import sys
@@ -93,7 +94,14 @@ with tempfile.TemporaryDirectory(prefix="transcribe-package-smoke-") as temporar
         if dependent_load_flags(binary) != 0xA00:
             raise RuntimeError("Missing application-directory/System32 import policy: " + str(binary))
     # Do not let the SDK or system tools mask missing DLLs in the package.
-    environment = dict(os.environ, PATH=os.environ["SystemRoot"] + "\\System32")
+    profile = root / "profile"
+    local = profile / "AppData/Local"
+    local.mkdir(parents=True)
+    data, settings, results = root / "configured-data", root / "configured-settings.ini", profile / "Transcriptions"
+    history = root / "external-history"
+    sentinels = seed_data(data, settings, results, history)
+    environment = dict(os.environ, PATH=os.environ["SystemRoot"] + "\\System32", USERPROFILE=str(profile),
+                       LOCALAPPDATA=str(local), TRANSCRIBE_HOME=str(data), TRANSCRIBE_GUI_SETTINGS_FILE=str(settings))
     # Positive control proves this is a working native DLL, not a false negative.
     probe = root / "ggml-cpu-untrusted.dll"
     shutil.copy2(args.backend_probe, probe)
@@ -154,25 +162,11 @@ with tempfile.TemporaryDirectory(prefix="transcribe-package-smoke-") as temporar
             raise RuntimeError("Backend dependency DLL loaded from caller cwd/PATH")
     finally:
         backend.unlink()
-    settings = root / "settings.ini"
-    settings.write_text("[General]\noutput=" + (root / "results").as_posix() + "\n", encoding="utf-8")
-    environment.update(QT_QPA_PLATFORM="windows", QT_QUICK_BACKEND="software", QT_FORCE_STDERR_LOGGING="1",
-                       TRANSCRIBE_HOME=str(root / "data"), TRANSCRIBE_GUI_SETTINGS_FILE=str(settings))
-    child = subprocess.Popen([str(copied / "transcribe-gui.exe")], env=environment, cwd=root,
-                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    try:
-        try:
-            child.wait(timeout=3)
-        except subprocess.TimeoutExpired:
-            pass
-        else:
-            raise RuntimeError(f"Deployed GUI exited early: {child.returncode}, {child.stderr.read()!r}")
-    finally:
-        child.terminate()
-        _, diagnostics = child.communicate(timeout=10)
-    for error_marker in [b"failed to load", b"is not installed", b"TypeError", b"ReferenceError", b"Binding loop"]:
-        if error_marker in diagnostics:
-            raise RuntimeError(f"Deployed QML error: {diagnostics!r}")
+    probe_cli(copied, root, environment, data, results)
+    verify_data(sentinels)
+    probe_gui(copied, root, environment, settings, history)
+    sentinels.pop(settings)  # GUI intentionally updates saved history.
+    verify_data(sentinels)
     if args.real_gui:
         if not args.workspace:
             raise RuntimeError("Real smoke requires an isolated workspace")
@@ -185,6 +179,7 @@ with tempfile.TemporaryDirectory(prefix="transcribe-package-smoke-") as temporar
                                 TRANSCRIBE_REAL_BINARY=str(copied / "transcribe.exe"),
                                 TRANSCRIBE_REAL_ARTIFACTS=str(args.workspace / "result"),
                                 GGML_BACKEND_PATH=str(probe), TRANSCRIBE_BACKEND_PROBE=str(marker))
+        real_environment.update(USERPROFILE=str(profile), LOCALAPPDATA=str(local), TRANSCRIBE_GUI_SETTINGS_FILE=str(settings))
         # The test harness uses the SDK; the deployed executables were checked
         # independently above with a minimal PATH. No SDK is copied into the ZIP.
         subprocess.run([str(args.real_gui), "-o", str(args.workspace.resolve() / "gui-real.log") + ",txt"],
