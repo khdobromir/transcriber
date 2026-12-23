@@ -92,11 +92,18 @@ def main():
         require(run.returncode == expected, f"{label}: expected exit {expected}, got {run.returncode}")
 
     fixture = root / "fixture"
-    (fixture / "bin").mkdir(parents=True)
+    (fixture / "bin/tools").mkdir(parents=True)
+    marker = fixture / "bin/tools/.transcribe-bundle"
+    marker.write_bytes(b"1\n")
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.SetFileAttributesW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD]
+    if not kernel.SetFileAttributesW(str(marker), 2):  # FILE_ATTRIBUTE_HIDDEN
+        raise ctypes.WinError(ctypes.get_last_error())
     (fixture / "bin/transcribe-gui.exe").write_bytes(b"controlled previous version fixture\n")
     (fixture / "package-manifest.json").write_bytes(b"{}\n")
     payload_list = root / "payload-files.txt"
-    payload_list.write_text("bin\\transcribe-gui.exe\npackage-manifest.json\n", encoding="utf-8-sig")
+    payload_list.write_text("bin\\transcribe-gui.exe\nbin\\tools\\.transcribe-bundle\npackage-manifest.json\n",
+                            encoding="utf-8-sig")
     script = Path(__file__).resolve().parents[1] / "packaging/windows/transcribe.iss"
     for name, value in [("previous", "0.0.0"), ("negative", version)]:
         subprocess.run([args.iscc, "/Qp", f"/O{root}", f"/DOutputName={name}", f"/DPayload={fixture}", f"/DPayloadList={payload_list}",
@@ -124,6 +131,8 @@ def main():
         require(not key_exists(UNINSTALL) and marker.read_bytes() == b"do not overwrite", "Portable copy changed")
         run_setup(root / "previous.exe", "previous", custom, ("/LANG=ru", "/TASKS=userpath,desktopicon"))
         old = installed_root(custom, "0.0.0")
+        require((old / "bin/tools/.transcribe-bundle").read_bytes() == b"1\n",
+                "Setup omitted the explicitly staged hidden bundle marker")
         start_hash, desktop_hash = digest(start), digest(desktop)
         old_slots = sorted(custom.glob("application-*"))
         old_path = (f"{baseline};{old / 'bin'}", winreg.REG_EXPAND_SZ)
@@ -147,7 +156,6 @@ def main():
                     registry_value(ENVIRONMENT, "Path") == old_path, f"{outcome}: integrations changed")
         # Simulate a still-open previous file without asking Restart Manager to
         # shut down the test harness that holds its handle.
-        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
         kernel.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
                                        wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
         kernel.CreateFileW.restype = wintypes.HANDLE

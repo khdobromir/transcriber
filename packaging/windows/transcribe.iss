@@ -76,7 +76,10 @@ ru.IntegrationWarning=Transcribe установлен, но не удалось 
 ; Included in the installer for the pre-commit completeness check, not installed.
 Source: "{#PayloadList}"; DestName: "payload-files.txt"; Flags: dontcopy
 ; Every run writes to a new slot; a failed extract cannot mix old/new DLLs.
-Source: "{#Payload}\*"; DestDir: "{code:PayloadDir}"; Flags: ignoreversion recursesubdirs
+Source: "{#Payload}\*"; DestDir: "{code:PayloadDir}"; Excludes: ".transcribe-bundle"; Flags: ignoreversion recursesubdirs
+; Inno's wildcard scan skips files with the Hidden attribute. This required
+; marker must be present even on hosts that treat dot names as hidden.
+Source: "{#Payload}\bin\tools\.transcribe-bundle"; DestDir: "{code:PayloadDir}\bin\tools"; Flags: ignoreversion
 #ifdef LifecycleFixture
 Source: "{#Payload}\package-manifest.json"; DestDir: "{code:PayloadDir}"; DestName: "fixture.json"; Flags: ignoreversion; AfterInstall: FixtureCancel
 Source: "{tmp}\transcribe-intentionally-missing-fixture.bin"; DestDir: "{code:PayloadDir}"; Flags: external; ExternalSize: 1; Check: FixtureFails
@@ -373,6 +376,7 @@ begin
       I := I + 1;
     CompletePayload := (I > 0) and (I = GetArrayLength(Files));
     if CompletePayload then exit;
+    if I < GetArrayLength(Files) then Log('Missing application file: ' + Files[I]);
   end;
   Log('Incomplete application payload; cancelling before saving uninstall data.');
   SuppressibleMsgBox(CustomMessage('IncompletePayload'), mbError, MB_OK, IDOK);
