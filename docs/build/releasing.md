@@ -70,7 +70,8 @@ Release mode forbids dirty source and skipped tests. Source identity is captured
 before configure and rechecked after final smoke. Windows validates the extracted ZIP and installed payload from the same staged tree before
 retaining candidates in the output directory. `-TestInstaller` needs a disposable Windows user/VM. Linux builds once and
 checks that same AppImage SHA-256 in builder and offline clean Ubuntu/Debian,
-without Qt/Python/FFmpeg/yt-dlp installed. Real mode uses the same public input/model
+without Qt/Python/FFmpeg/yt-dlp installed. The reports must identify the expected
+container tags and distinct Docker image IDs; the smoke runs use the inspected IDs. Real mode uses the same public input/model
 for local ASR there. No post-acceptance repacking or opportunistic glob selection.
 
 The builders restore still-pinned inputs from the earlier build-input archives

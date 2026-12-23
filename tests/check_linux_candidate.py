@@ -5,8 +5,12 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 from linux_package import digest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from release_assets import LINUX_SMOKE_CONTAINERS
 
 
 def prepare_inputs(record_path, inputs, project):
@@ -43,7 +47,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="transcribe-clean-inputs-") as temporary:
         inputs = Path(temporary)
         record = prepare_inputs(record_path, inputs, project)
-        for name, base in [("ubuntu-24.04", "ubuntu:24.04"), ("debian-13", "debian:13-slim")]:
+        for name, base in LINUX_SMOKE_CONTAINERS.items():
             output = evidence / name
             output.mkdir()
             subprocess.run(["docker", "pull", base], check=True)

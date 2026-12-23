@@ -19,6 +19,7 @@ MATERIALS = APPLICATION + "-build-inputs"
 EVIDENCE = ("linux-ci-artifact.json", "windows-ci-artifact.json", "release-validation.json",
             "source-offer-verification.json")
 DISTRIBUTION = "distribution.json"
+LINUX_SMOKE_CONTAINERS = {"ubuntu-24.04": "ubuntu:24.04", "debian-13": "debian:13-slim"}
 MAX_ASSET_SIZE = 2 ** 31  # GitHub requires each release asset to be less than 2 GiB.
 
 
@@ -142,8 +143,14 @@ def check_materials(directory, version, source, app, inputs):
     native = validation["manual"]["windows_11_setup"]
     require(native.get("sha256") == app[setup]["sha256"] and native.get("outcome") == "passed"
             and bool(native.get("os_build")), "Missing exact-setup manual Windows 11 acceptance")
-    for platform in ("ubuntu-24.04", "debian-13"):
+    image_ids = set()
+    for platform, container in LINUX_SMOKE_CONTAINERS.items():
         clean = validation["linux_clean"][platform]
+        image_id = clean.get("container_image")
+        require(clean.get("container") == container and isinstance(image_id, str)
+                and image_id.startswith("sha256:") and sha(image_id[7:]) and image_id not in image_ids,
+                "Missing or incorrect Linux smoke container identity: " + platform)
+        image_ids.add(image_id)
         require(clean.get("source") == source and clean.get("sha256") == app[linux]["sha256"]
                 and clean.get("input_sha256", {}).get("APPIMAGE_SHA256") == app[linux]["sha256"]
                 and clean.get("offline") is True and clean.get("real_smoke") is True,
@@ -237,7 +244,7 @@ def stage(args, project):
         validation_path = materials / "release-validation.json"
         validation = read_json(validation_path)
         validation["linux_clean"] = {distro: read_json(args.linux_candidate.parent / "clean-evidence" / distro / "validation.json")
-                                     for distro in ("ubuntu-24.04", "debian-13")}
+                                     for distro in LINUX_SMOKE_CONTAINERS}
         validation_path.write_text(json.dumps(validation, indent=2) + "\n", encoding="utf-8")
         local_inputs = [asset(materials / name, name) for name in asset_names(version, "build-inputs") if name != DISTRIBUTION]
         require(candidate["sha256"] == next(item["sha256"] for item in local_app if item["name"] == linux)

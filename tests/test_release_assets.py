@@ -141,11 +141,11 @@ class SplitDistributionTests(unittest.TestCase):
         candidate = candidates / "candidate.json"
         write_json(candidate, dict(filename=lp.name, source=self.source, sha256=digest(lp),
                                    build_inputs_filename=input_paths[0].name, build_inputs_sha256=digest(input_paths[0])))
-        for distro in ("ubuntu-24.04", "debian-13"):
+        for i, (distro, container) in enumerate((("ubuntu-24.04", "ubuntu:24.04"), ("debian-13", "debian:13-slim"))):
             target = candidates / "clean-evidence" / distro / "validation.json"
             target.parent.mkdir(parents=True)
             write_json(target, dict(source=self.source, sha256=digest(lp), input_sha256={"APPIMAGE_SHA256": digest(lp)},
-                                    offline=True, real_smoke=True))
+                                    offline=True, real_smoke=True, container=container, container_image=f"sha256:{i:064x}"))
         source_archive = self.root / self.sources
         archive_application(self.project, self.version, self.source, source_archive)
         write_json(evidence / "linux-ci-artifact.json", run_record("Linux portable GUI", self.source))
@@ -207,6 +207,41 @@ class SplitDistributionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Version or application source mismatch"):
                 self.verify()
             write_json(path, initial)
+
+    def test_linux_reports_must_identify_independent_containers(self):
+        stage(self.args, self.project)
+        validation = self.materials / "release-validation.json"
+        original = json.loads(validation.read_text(encoding="utf-8"))
+        ubuntu, debian = "ubuntu-24.04", "debian-13"
+        reports = original["linux_clean"]
+        cases = [{ubuntu: reports[ubuntu], debian: reports[ubuntu]},
+                 {ubuntu: reports[debian], debian: reports[debian]},
+                 {ubuntu: reports[debian], debian: reports[ubuntu]}]
+        for field, value in [("container", None), ("container_image", None), ("container_image", "sha256:0123"),
+                             ("container_image", reports[debian]["container_image"]),
+                             ("sha256", "a" * 64), ("source", "f" * 40), ("input_sha256", {})]:
+            report = dict(reports[ubuntu])
+            if value is None:
+                del report[field]
+            else:
+                report[field] = value
+            cases.append(dict(reports, **{ubuntu: report}))
+        distribution = self.materials / DISTRIBUTION
+        inventory_record = json.loads(distribution.read_text(encoding="utf-8"))
+        for i, clean in enumerate(cases):
+            with self.subTest(case=i):
+                write_json(validation, dict(original, linux_clean=clean))
+                item = next(item for item in inventory_record["build_input_assets"] if item["name"] == validation.name)
+                item.update(size=validation.stat().st_size, sha256=digest(validation))
+                write_json(distribution, inventory_record)
+                with self.assertRaisesRegex(ValueError, "container|offline real smoke"):
+                    self.verify()
+                for name, report in clean.items():
+                    write_json(self.args.linux_candidate.parent / "clean-evidence" / name / "validation.json", report)
+                self.args.directory = self.root / f"invalid-{i}"
+                with self.assertRaisesRegex(ValueError, "container|offline real smoke"):
+                    stage(self.args, self.project)
+                self.assertFalse(self.args.directory.exists())
 
     def test_staging_rejects_mixed_version_and_unreviewed_offer(self):
         validation = self.args.windows_zip.with_name(self.args.windows_zip.name + ".validation.json")
