@@ -34,13 +34,28 @@ the suffix, rebuilding final packages and completing the recorded open acceptanc
 
 ## Automated package evidence
 
-Pushes to `master` automatically run **CI** and **Linux portable GUI** with real
-smoke enabled, plus **Real Whisper smoke**. Use these exact-source automatic runs
-for a merged release; do not manually redispatch them. For other candidate refs,
-manual dispatch with `real_smoke=true` remains available. Inspect the jobs and
-actual real steps; a skipped step does not establish a pass. The CI matrix is
-[defined here](../../.github/workflows/ci.yml); do not freeze a job-count claim
-that can drift. Record source SHA and concrete run links.
+PRs into `master` automatically run **CI** and **Linux portable GUI** with real
+smoke enabled, plus **Real Whisper smoke**, against the proposed merge tree.
+A green PR does not validate binaries built from the final `master` commit.
+After the authorized merge, record the final `master` SHA and manually dispatch
+all three workflows on `master` (set `real_smoke=true` for CI and Linux portable).
+`--ref master` resolves the branch at dispatch time: for each run, verify its
+`headSha` is that exact SHA before using its logs, manifests and artifacts as
+release evidence. If `master` advances before dispatch, recheck and run against
+the new final SHA. Do not rely on a skipped real step or a PR artifact as a
+final package pass. Manual dispatch on other candidate refs is also available.
+The CI matrix is [defined here](../../.github/workflows/ci.yml); do not freeze a
+job-count claim that can drift. Record source SHA and concrete run links.
+
+```sh
+gh workflow run ci.yml --ref master -f real_smoke=true
+gh workflow run linux-portable.yml --ref master -f real_smoke=true
+gh workflow run real-smoke.yml --ref master
+# Inspect each new run ID's headSha, jobs and real steps (gh run view RUN_ID).
+gh run list --workflow ci.yml --branch master --event workflow_dispatch --json databaseId,headSha,status,conclusion
+gh run list --workflow linux-portable.yml --branch master --event workflow_dispatch --json databaseId,headSha,status,conclusion
+gh run list --workflow real-smoke.yml --branch master --event workflow_dispatch --json databaseId,headSha,status,conclusion
+```
 
 ```sh
 bash scripts/package-linux.sh --container --release --real-smoke --result-file /output/candidate.json
@@ -169,9 +184,10 @@ Preserve historical release checksum files and their dated instructions.
 
 1. After maintainer authorization, merge the candidate into master
    with a Conventional Commit, e.g. `chore(release): merge vX.Y.Z into master`.
-2. Record final master SHA and CI results. If the code/payload tree changed,
-   rebuild affected artifacts and refresh evidence; old candidate results do not
-   describe changed bytes.
+2. Record final master SHA; dispatch the three workflows as above and confirm
+   every successful run tested that SHA, including its real steps and final package
+   artifacts. If the code/payload tree changed, rebuild affected artifacts and
+   refresh evidence; old candidate results do not describe changed bytes.
 3. Match exact-SHA manifests, checksums, manual scope and complete material set.
 4. Confirm the tag is absent. Create an annotated `vX.Y.Z` on checked master;
    compare `git rev-parse vX.Y.Z^{commit}` and the remote peeled tag.

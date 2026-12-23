@@ -36,9 +36,9 @@ cases; equal suite counts are not a portability requirement.
 
 Static CI also checks changed owned C++ ranges with clang-format 18.1.8.
 The local command and tool setup are in [CONTRIBUTING](../../CONTRIBUTING.md#formatting).
-PR uses its base SHA, push uses the previous SHA, manual dispatch uses the
-merge-base with `origin/master`. Vendor/generated trees and untouched old code
-are excluded. Formatting does not replace compilation or static analysis.
+PR uses its base SHA; manual dispatch uses the merge-base with
+`origin/master`. Vendor/generated trees and untouched old code are excluded.
+Formatting does not replace compilation or static analysis.
 
 `dependency_pins` compares the installer, CLI smoke, GUI workflow fetch/checkout
 and both platform Whisper manifests offline. Fixture tests reject one changed
@@ -105,15 +105,21 @@ ASan/UBSan/LSan. Reliability/cache repeats run on Ubuntu GCC. Test logs and
 configuration are retained even on failure. Native Windows jobs exercise all four
 CLI/GUI Debug/Release development presets before the separate Release ZIP build.
 For Windows test DLL deployment, see [Build from source](../build/from-source.md#windows-development).
-[Real Whisper smoke](../../.github/workflows/real-smoke.yml) runs explicitly and
-on its weekly schedule; [Linux portable](../../.github/workflows/linux-portable.yml)
-builds and tests a single final AppImage, including offline Ubuntu/Debian payloads.
+[Real Whisper smoke](../../.github/workflows/real-smoke.yml) runs on PRs into
+`master`, by manual dispatch and on its weekly schedule;
+[Linux portable](../../.github/workflows/linux-portable.yml) builds and tests a
+single final AppImage, including offline Ubuntu/Debian payloads. CI and Linux
+portable run their real ASR steps on PRs into `master` and on manual dispatch
+with `real_smoke=true`; merges do not automatically rerun these workflows.
 Final package checks compare the Linux launcher icons and both Windows PE icon
 groups/images with the tracked derived artwork.
 
-PR runs normally test the merge tree. For candidate acceptance dispatch workflows
-on the exact final source SHA with real checks enabled and confirm actual steps
-ran, rather than inferring success from workflow files or old green runs.
+PR runs test the proposed merge tree (checkout uses the PR merge SHA, not its
+head alone). For final release acceptance, manually dispatch all three workflows
+on `master` and confirm each run's SHA matches the final commit, with real steps
+executed and the final ZIP/AppImage artifacts verified. See the
+[release procedure](../build/releasing.md#automated-package-evidence) for commands;
+do not infer final-binary acceptance from a green PR or old runs.
 Merge/release/publication require separate maintainer authorization and the
 [release procedure](../build/releasing.md).
 

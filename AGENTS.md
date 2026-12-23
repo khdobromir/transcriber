@@ -83,16 +83,10 @@ Distinguish compilation, mock ASR, real ASR, native desktop and exact-package ac
 
 Follow `CONTRIBUTING.md`. Synchronize both READMEs for user-facing changes; keep technical documentation in English and preserve dated evidence. GUI source strings are Russian; update the English TS catalog with `update_translations` and run `gui_translations` when strings change. Never translate transcript content or literal paths.
 
-Work on a focused branch, not directly on `master`; preserve unrelated changes. The agent may commit and push changes to the current
-feature branch without explicit approval.
+Follow the Git workflow and commit message requirements in `CONTRIBUTING.md`.
 
-Prefer focused, logically coherent commits with
-Conventional Commit messages. Verify relevant changes
-before committing and report any verification gaps.
+The agent may independently commit and push verified changes to the current feature branch. Commit messages must record enough factual context for the maintainer to independently understand the changes and write pull request descriptions.
 
-Do not force-push, rewrite published history, merge
-into master or dev, delete branches, create tags,
-or publish releases without explicit approval.
+The maintainer owns pull request descriptions, integration decisions, and release publication. Do not generate or submit pull requests unless explicitly requested.
 
-Keep builds, caches and downloaded skills out of Git. Track `skills-lock.json`.
-Avoid unrelated formatting changes.
+Do not force-push, rewrite published history, merge into `master`, delete branches, create tags, or publish releases without explicit approval.

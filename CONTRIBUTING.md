@@ -47,6 +47,25 @@ excluded. Stage new C++ files before checking so Git includes them. With no
 explicit base the script uses the merge-base with `origin/master`.
 Keep style-only edits separate from logic and avoid full-tree formatting.
 
+## Git workflow
+
+`master` is the only long-lived branch. Create focused, short-lived branches from the current `master` and integrate them through pull requests.
+
+Preserve meaningful commit history. Delete merged branches after confirming that their changes are integrated. Keep release tags.
+
+## Commit messages
+
+Use focused Conventional Commits in English.
+
+For non-trivial changes, include a concise body with the following sections as applicable:
+
+- Changes: concrete implementation changes and resulting behavior.
+- Why: rationale when it is not obvious.
+- Verification: actual checks, results, and significant verification gaps.
+- Compatibility: effects on interfaces, data, dependencies, or existing behavior.
+
+Describe actual changes rather than planned work. Omit irrelevant sections and avoid repeating the subject. Trivial changes may use a subject-only commit.
+
 ## Pull requests
 
 - Use Conventional Commits for every new commit, including merges:
