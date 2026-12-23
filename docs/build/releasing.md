@@ -238,15 +238,15 @@ python3 scripts/release_assets.py inventory "$delivery/application" --set applic
    materials_repo=khdobromir/transcriber-build-inputs
    main_repo=khdobromir/transcriber
    gh release create "v$version" -R "$materials_repo" --verify-tag --draft      --title "v$version" --notes-file "$work/materials-notes.md" "$delivery/build-inputs/"*
-   gh api "repos/$materials_repo/releases/$MATERIALS_ID" > "$work/materials-github.json"
-   python3 scripts/release_assets.py verify-github "$delivery/build-inputs" --set build-inputs      --version "$version" --source "$source" --github-json "$work/materials-github.json"
-   gh release edit "v$version" -R "$materials_repo" --draft=false
-   python3 scripts/release_assets.py verify-public-sources "$delivery" --version "$version" --source "$source"
-   mkdir "$work/public-materials"
+   gh api "repos/$materials_repo/releases/$MATERIALS_ID" > "$work/materials-github.json" &&
+   python3 scripts/release_assets.py verify-github "$delivery/build-inputs" --set build-inputs      --version "$version" --source "$source" --github-json "$work/materials-github.json" &&
+   gh release edit "v$version" -R "$materials_repo" --draft=false &&
+   python3 scripts/release_assets.py verify-public-sources "$delivery" --version "$version" --source "$source" &&
+   mkdir "$work/public-materials" &&
    find "$delivery/build-inputs" -maxdepth 1 -type f -printf '%f\n' | while IFS= read -r name; do
      curl --fail --location --output "$work/public-materials/$name" \
        "https://github.com/$materials_repo/releases/download/v$version/$name" || exit 1
-   done
+   done &&
    python3 scripts/release_assets.py verify-github "$work/public-materials" --set build-inputs      --version "$version" --source "$source" --github-json "$work/materials-github.json"
    ```
 
@@ -256,9 +256,10 @@ python3 scripts/release_assets.py inventory "$delivery/application" --set applic
 
    ```sh
    gh release create "v$version" -R "$main_repo" --verify-tag --draft      --title "v$version" --notes-file "$work/application-notes.md" "$delivery/application/"*
-   gh api "repos/$main_repo/releases/$APPLICATION_ID" > "$work/application-github.json"
-   python3 scripts/release_assets.py verify-github "$delivery/application" --set application      --materials "$delivery/build-inputs" --version "$version" --source "$source"      --github-json "$work/application-github.json"
-   python3 scripts/release_assets.py verify-public-sources "$delivery" --version "$version" --source "$source"
+   test "$(gh api "repos/$main_repo/commits/v$version" --jq .sha)" = "$source" &&
+   gh api "repos/$main_repo/releases/$APPLICATION_ID" > "$work/application-github.json" &&
+   python3 scripts/release_assets.py verify-github "$delivery/application" --set application      --materials "$delivery/build-inputs" --version "$version" --source "$source"      --github-json "$work/application-github.json" &&
+   python3 scripts/release_assets.py verify-public-sources "$delivery" --version "$version" --source "$source" &&
    gh release edit "v$version" -R "$main_repo" --draft=false
    ```
 
