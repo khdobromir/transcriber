@@ -1,5 +1,6 @@
 """Preserve verified upstream build inputs; this is not a complete source offer."""
 import argparse
+import gzip
 import hashlib
 import io
 import json
@@ -130,13 +131,120 @@ def source_records(lock, binaries, qt_version):
     return selected + ffmpeg_source_records(lock, binaries)
 
 
+
+# PAX records can be much larger than an ordinary TAR header. Bound them too,
+# before tarfile reads their contents; payload files are streamed separately.
+MAX_INDEX_SIZE = 16 * 1024 * 1024
+
+
+class InputTarInfo(tarfile.TarInfo):
+    @classmethod
+    def frombuf(cls, buf, encoding, errors):
+        try:
+            entry = super().frombuf(buf, encoding, errors)
+        except tarfile.EOFHeaderError:
+            raise
+        except tarfile.HeaderError as error:
+            raise ValueError("Invalid build-input TAR header") from error
+        if entry.type not in {tarfile.REGTYPE, tarfile.AREGTYPE, tarfile.XHDTYPE} or entry.sparse is not None:
+            raise ValueError("Unsupported build-input member type: " + entry.name)
+        if entry.type == tarfile.XHDTYPE and entry.size > 64 * 1024:
+            raise ValueError("Oversized build-input TAR metadata")
+        return entry
+
+    def _proc_pax(self, archive):
+        if getattr(archive, "reading_input_pax", False):
+            raise ValueError("Nested build-input TAR metadata")
+        archive.reading_input_pax = True
+        try:
+            return super()._proc_pax(archive)
+        finally:
+            archive.reading_input_pax = False
+
+
+def unique_object(items):
+    result = dict(items)
+    if len(result) != len(items):
+        raise ValueError("Duplicate key in build-input JSON")
+    return result
+
+
+def valid_filename(name):
+    return isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.+~_-]*", name) is not None and not name.endswith(".")
+
+
+def valid_checksum(value):
+    return isinstance(value, str) and re.fullmatch(r"[a-f0-9]{64}", value) is not None
+
+
+def verify_archive(path, json_materials=()):
+    """Check the complete outer TAR without extracting or buffering its payloads."""
+    with gzip.open(path, "rb") as compressed, tarfile.open(fileobj=compressed, mode="r|", tarinfo=InputTarInfo) as archive:
+        first = archive.next()
+        if not (first and first.name == "build-inputs.json" and first.isfile() and first.sparse is None
+                and 0 < first.size <= MAX_INDEX_SIZE):
+            raise ValueError("Missing or invalid build-input index")
+        with archive.extractfile(first) as stream:
+            index = json.load(stream, object_pairs_hook=unique_object)
+        if (not isinstance(index, dict) or index.get("schema") != 1 or index.get("kind") != "verified-build-inputs"
+                or not isinstance(index.get("files"), dict) or not isinstance(index.get("downloads"), list)):
+            raise ValueError("Invalid build-input index")
+        files = index["files"]
+        for name, checksum in files.items():
+            group, _, filename = name.partition("/")
+            if group not in {"inputs", "materials"} or not valid_filename(filename) or not valid_checksum(checksum):
+                raise ValueError("Invalid build-input member: " + name)
+        if len({name.casefold() for name in files}) != len(files):
+            raise ValueError("Duplicate build-input member path")
+        records = {}
+        for record in index["downloads"]:
+            if not isinstance(record, dict) or not valid_filename(record.get("filename")):
+                raise ValueError("Invalid build-input download")
+            name = "inputs/" + record["filename"]
+            if name in records or name not in files or files[name] != record.get("sha256"):
+                raise ValueError("Inconsistent build-input download: " + name)
+            if "size" in record and (type(record["size"]) is not int or record["size"] <= 0):
+                raise ValueError("Invalid build-input download size: " + name)
+            records[name] = record
+        if set(records) != {name for name in files if name.startswith("inputs/")}:
+            raise ValueError("Build-input downloads do not cover the inputs")
+        metadata = {}
+        remaining = set(files)
+        # Do not iterate over `archive` here: it would replay the first entry.
+        while (entry := archive.next()) is not None:
+            name = entry.name
+            if name not in remaining or not entry.isfile() or entry.sparse is not None or entry.size < 0:
+                raise ValueError("Unexpected, unsafe or duplicate build-input member: " + name)
+            archive.members.clear()  # Python 3.11/3.12 otherwise retains all TarInfo objects.
+            if records.get(name, {}).get("size", entry.size) != entry.size:
+                raise ValueError("Build-input member size mismatch: " + name)
+            with archive.extractfile(entry) as stream:
+                if name in json_materials:
+                    if not 0 < entry.size <= MAX_INDEX_SIZE:
+                        raise ValueError("Invalid build-input material size: " + name)
+                    body = stream.read()
+                    checksum = hashlib.sha256(body).hexdigest()
+                    metadata[name] = json.loads(body, object_pairs_hook=unique_object)
+                else:
+                    checksum = hashlib.file_digest(stream, "sha256").hexdigest()
+            if checksum != files[name]:
+                raise ValueError("Archived build input changed (checksum mismatch): " + name)
+            remaining.remove(name)
+        if remaining:
+            raise ValueError("Missing build-input members: " + ", ".join(sorted(remaining)))
+        # Read through gzip's trailer; a second TAR hidden after EOF is not allowed.
+        for block in iter(lambda: archive.fileobj.read(1024 * 1024), b""):
+            if block.strip(b"\0"):
+                raise ValueError("Unexpected data after build-input TAR members")
+    return index, metadata
+
 def archive_inputs(records, cache, destination, materials=()):
     selected = []
     hashes = {}
     names = set()
     for record in records:
         name = record["filename"]
-        if Path(name).name != name or "\\" in name or ":" in name or name in {"", ".", ".."} or name in names:
+        if not valid_filename(name) or name in names:
             raise ValueError("Invalid/duplicate build input filename")
         names.add(name)
         path = cache / name
@@ -146,7 +254,7 @@ def archive_inputs(records, cache, destination, materials=()):
         hashes["inputs/" + name] = record["sha256"]
     for path in materials:
         name = "materials/" + path.name
-        if name in names or not path.is_file() or path.is_symlink():
+        if not valid_filename(path.name) or name in names or not path.is_file() or path.is_symlink():
             raise ValueError("Invalid/duplicate build material")
         names.add(name)
         selected.append((path, name))
@@ -164,14 +272,7 @@ def archive_inputs(records, cache, destination, materials=()):
         for path, name in selected:
             archive.add(path, arcname=name, recursive=False, filter=public_owner)
     # Verify the retained bytes, including possible mutation during archival.
-    with tarfile.open(destination) as archive:
-        for name, expected in json.loads(metadata)["files"].items():
-            checksum = hashlib.sha256()
-            with archive.extractfile(name) as source:
-                for block in iter(lambda: source.read(1024 * 1024), b""):
-                    checksum.update(block)
-            if checksum.hexdigest() != expected:
-                raise ValueError("Archived build input changed: " + name)
+    verify_archive(destination)
 
 
 def main():

@@ -156,6 +156,12 @@ manifests, ZIP and setup validation, CI/run/source-offer records, and `distribut
 defines exact names for both sets. No standalone checksum assets. Preserve the
 legacy single-repository inventory and dated notes on already published releases;
 `release_assets.py inventory` and `verify-github` without `--set` still check it.
+For the split sets the checker needs the selected commit in the local application
+repository. It streams both retained archives without extraction, checks their
+actual members against the index and committed pins, and matches their manifests,
+SDK settings and Linux distro-source provenance to the selected builds. Rebuild
+older split candidates lacking this evidence; legacy release verification is unchanged.
+This structural check does not replace the source-offer and licensing review.
 
 The verified v0.5.0 retained archives were 1,418,844,489 bytes (Linux) and
 995,804,891 bytes (Windows). Both are below GitHub's per-asset 2 GiB limit.

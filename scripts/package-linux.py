@@ -414,7 +414,8 @@ def main():
         toolchain={name: subprocess.check_output(command, text=True).splitlines()[0] for name, command in
                    [("compiler", [compiler[1], "--version"]), ("cmake", ["cmake", "--version"]), ("python", ["python3", "--version"])]},
         glibc_required=maximum, glibc_baseline=lock["minimum_glibc"], tested=not args.skip_tests,
-        real_smoke=args.real_smoke, dependencies=lock, source_inputs=source_lock, files=inventory(appdir))
+        real_smoke=args.real_smoke, dependencies=lock, source_inputs=source_lock,
+        qt_sdk_settings_sha256=digest(sdk_settings), files=inventory(appdir))
     (appdir / "package-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     image = stage / "Transcribe-x86_64.AppImage"
     run("appimage", [dependencies["appimagetool"], "--no-appstream", "--runtime-file", dependencies["runtime"],

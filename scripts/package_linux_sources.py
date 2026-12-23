@@ -63,6 +63,20 @@ def verify_file(path, record):
         raise ValueError("Source checksum mismatch: " + record["filename"])
 
 
+def download_inventory(packages):
+    files = {}
+    for package in packages:
+        origin = dict(name=package["source_package"], version=package["source_version"])
+        for record in package["files"]:
+            filename = record["filename"]
+            entry = files.setdefault(filename, dict(record, name="ubuntu-source-" + filename,
+                retrieval="apt-get source --download-only --only-source", source_packages=[]))
+            if any(entry[key] != value for key, value in record.items()):
+                raise ValueError("Conflicting source archive filename: " + filename)
+            entry["source_packages"].append(origin)
+    return [files[name] for name in sorted(files)]
+
+
 def collect_sources(provenance, cache):
     grouped = {}
     for record in provenance["libraries"] + provenance.get("data_files", []):
@@ -74,7 +88,7 @@ def collect_sources(provenance, cache):
                 or not record.get("payload") or not re.fullmatch(r"[a-f0-9]{64}", record.get("payload_sha256", ""))):
             raise ValueError("Incomplete system source metadata")
         grouped.setdefault((package, version), []).append(record)
-    packages, downloads, filenames = [], [], {}
+    packages, filenames = [], {}
     for (package, version), payloads in sorted(grouped.items()):
         metadata = query(["apt-cache", "showsrc", "--only-source", package])
         records = select_source(metadata, package, version)
@@ -105,8 +119,4 @@ def collect_sources(provenance, cache):
                     except FileExistsError:
                         verify_file(target, record)
         packages.append(dict(source_package=package, source_version=version, payloads=payloads, files=records))
-    for filename, record in sorted(filenames.items()):
-        downloads.append(dict(record, name="ubuntu-source-" + filename, retrieval="apt-get source --download-only --only-source",
-                              source_packages=[dict(name=entry["source_package"], version=entry["source_version"])
-                                               for entry in packages if record in entry["files"]]))
-    return dict(schema=1, corresponding_sources_complete=False, packages=packages, downloads=downloads)
+    return dict(schema=1, corresponding_sources_complete=False, packages=packages, downloads=download_inventory(packages))

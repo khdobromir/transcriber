@@ -15,6 +15,9 @@ $Project = (Resolve-Path "$PSScriptRoot\..").Path
 $QtRoot = (Resolve-Path $QtRoot).Path
 $Inno = Get-Content "$Project\packaging\windows\inno-setup.json" -Raw | ConvertFrom-Json
 $Lock = Get-Content "$Project\packaging\windows\dependencies.json" -Raw | ConvertFrom-Json
+# The same exact upstream source tarball is retained on both platforms.
+$WhisperSource = (Get-Content "$Project\packaging\linux\dependencies.json" -Raw | ConvertFrom-Json).downloads.whisper
+if ($WhisperSource.revision -ne $Lock.whisper.revision) { throw 'Whisper binary and retained source pins differ.' }
 $SourceLock = Get-Content "$Project\packaging\source-inputs.json" -Raw -Encoding utf8 | ConvertFrom-Json
 $SourceRecordsJson = & python "$Project\scripts\package_inputs.py" select-sources "$Project\packaging\source-inputs.json" "$Project\packaging\windows\dependencies.json"
 if ($LASTEXITCODE -ne 0) { throw 'Source input mappings do not match pinned binaries/SDK.' }
@@ -100,6 +103,7 @@ $Version = $Identity.application_version
 $SourceOffer = "https://github.com/khdobromir/transcriber-build-inputs/releases/tag/v$Version"
 $CompilerInstaller = Get-Verified $Inno.compiler
 $null = Get-Verified $Inno.source
+$null = Get-Verified $WhisperSource
 $InnoDirectory = Join-Path $Stage 'inno-compiler'
 # Upstream portable mode writes no normal install, associations or shortcuts.
 $InnoProcess = Start-Process -FilePath $CompilerInstaller -ArgumentList @(
@@ -243,7 +247,9 @@ $Manifest = [ordered]@{
     msvc_crt = @($CRTFiles | ForEach-Object {
         [ordered]@{ filename = $_.Name; version = $_.VersionInfo.FileVersion }
     })
-    downloads = $Lock.downloads; source_inputs = $SourceLock; files = @()
+    downloads = $Lock.downloads; source_inputs = $SourceLock
+    qt_sdk_settings_sha256 = (Get-FileHash -LiteralPath $SdkSettings -Algorithm SHA256).Hash.ToLowerInvariant()
+    files = @()
 }
 $Manifest.files = @(Get-ChildItem $Bundle -Recurse -File | ForEach-Object {
     [ordered]@{ path = $_.FullName.Substring($Bundle.Length + 1).Replace('\', '/'); sha256 = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
@@ -286,12 +292,7 @@ if ($TestInstaller) {
     $SetupValidation.installer_lifecycle = $true
 }
 $SetupValidation | ConvertTo-Json -Depth 8 | Set-Content ($Setup + '.validation.json') -Encoding utf8
-$WhisperArchive = Join-Path $Stage 'whisper-source.tar'
-Invoke-Checked git @('-C', $Whisper, 'archive', '--format=tar', "--output=$WhisperArchive", 'HEAD')
-$Inputs = [ordered]@{ downloads = @($Lock.downloads) + @($Inno.compiler, $Inno.source) + $Sources + @([ordered]@{
-    name = 'whisper-source'; filename = 'whisper-source.tar'; revision = $Lock.whisper.revision
-    url = $Lock.whisper.repository; sha256 = (Get-FileHash $WhisperArchive -Algorithm SHA256).Hash.ToLowerInvariant()
-}) }
+$Inputs = [ordered]@{ downloads = @($Lock.downloads) + @($Inno.compiler, $Inno.source) + $Sources + @($WhisperSource) }
 $InputsFile = Join-Path $Stage 'build-input-records.json'
 $Inputs | ConvertTo-Json -Depth 8 | Set-Content $InputsFile -Encoding utf8
 $InputsArchive = $Zip + '.build-inputs.tar.gz'

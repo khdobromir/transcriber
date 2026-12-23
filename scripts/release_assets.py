@@ -11,9 +11,14 @@ import tempfile
 import zipfile
 from urllib.request import Request, urlopen
 
+from package_inputs import source_records, valid_checksum, valid_filename, verify_archive
+from package_linux_sources import download_inventory
+from package_runtime_sources import runtime_source_records
+from package_sdk_sources import sdk_source_records
 from package_source import digest, validate_identity, version_from_cmake
 
 
+PROJECT = Path(__file__).resolve().parents[1]
 APPLICATION = "khdobromir/transcriber"
 MATERIALS = APPLICATION + "-build-inputs"
 EVIDENCE = ("linux-ci-artifact.json", "windows-ci-artifact.json", "release-validation.json",
@@ -89,7 +94,97 @@ def check_run(record, workflow, source):
             "Expected successful exact-source manual run: " + workflow)
 
 
-def check_materials(directory, version, source, app, inputs):
+RETAINED_SOURCE_FILES = (
+    "packaging/source-inputs.json", "scripts/package_git_sources.py", "scripts/package_canonical_sources.py",
+    "scripts/package_source.py", "scripts/package_svn_sources.py", "scripts/package_cargo_sources.py",
+    "scripts/package_sdk_settings.py", "docs/build/dependency-source-materials.md",
+)
+WINDOWS_SOURCE_FILES = ("packaging/windows/inno-setup.json", "packaging/windows/transcribe.iss",
+                        "packaging/windows/whisper-unicode.hpp", "scripts/patch-whisper-windows.py")
+LINUX_PROVENANCE = ("linux-library-provenance.json", "linux-source-provenance.json")
+
+
+def committed_file(project, commit, name):
+    return subprocess.check_output(["git", "-C", str(project), "show", f"{commit}:{name}"])
+
+
+def apt_downloads(libraries, sources, payload):
+    """Check the retained APT inventory against the packaged provenance and payload."""
+    deployed = {entry["path"]: entry.get("sha256") for entry in payload["files"]}
+    groups = {}
+    for record in libraries["libraries"] + libraries.get("data_files", []):
+        path = record["payload"]
+        require(sha(record["payload_sha256"]) and deployed.get(path) == record["payload_sha256"],
+                "Retained library provenance does not match the payload: " + path)
+        if record["provider"] == "deb" or "source_package" in record:
+            groups.setdefault((record["source_package"], record["source_version"]), []).append(record)
+    require(bool(groups), "Retained distro source provenance is empty")
+    for package in sources["packages"]:
+        name, version = package["source_package"], package["source_version"]
+        require(groups.pop((name, version), None) == package["payloads"], "Retained source provenance payload mismatch")
+        archives = package["files"]
+        names = {record["filename"] for record in archives}
+        require(len(names) == len(archives) >= 2 and sum(name.endswith(".dsc") for name in names) == 1,
+                "Incomplete retained source package: " + name)
+        for record in archives:
+            filename = record["filename"]
+            require(set(record) == {"filename", "sha256", "size"} and valid_filename(filename)
+                    and valid_checksum(record["sha256"]) and type(record["size"]) is int and record["size"] > 0,
+                    "Invalid retained distro source record")
+    require(not groups and download_inventory(sources["packages"]) == sources["downloads"],
+            "Retained distro source records are incomplete or inconsistent")
+    return sources["downloads"]
+
+
+def check_input_archive(path, platform, payload, manifest_hash, project, commit):
+    prov_paths = ["materials/" + name for name in LINUX_PROVENANCE] if platform == "linux" else []
+    index, metadata = verify_archive(path, prov_paths)
+    files = index["files"]
+    require(files.get("materials/package-manifest.json") == manifest_hash,
+            "Retained manifest does not describe the selected payload: " + platform)
+    lock_name = f"packaging/{platform}/dependencies.json"
+    source_files = (lock_name, *RETAINED_SOURCE_FILES, *(WINDOWS_SOURCE_FILES if platform == "windows" else ()))
+    committed = {name: committed_file(project, commit, name) for name in source_files}
+    required = {"materials/" + Path(name).name for name in source_files} | set(prov_paths) | {
+        "materials/package-manifest.json", "materials/qt-sdk-build-settings.tar"}
+    require({name for name in files if name.startswith("materials/")} == required,
+            "Missing or unexpected retained materials: " + platform)
+    for name, body in committed.items():
+        # Git may materialize CRLF for tracked text on the Windows builder.
+        variants = (body, body.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+        require(files["materials/" + Path(name).name] in {hashlib.sha256(data).hexdigest() for data in variants},
+                "Retained build material differs from the application commit: " + name)
+    require(files["materials/qt-sdk-build-settings.tar"] == payload.get("qt_sdk_settings_sha256"),
+            "Retained Qt SDK settings do not match the payload")
+    lock = json.loads(committed[lock_name])
+    source_lock = json.loads(committed["packaging/source-inputs.json"])
+    require(payload.get("qt") == lock["qt"] and payload.get("source_inputs") == source_lock,
+            "Retained pins do not describe the selected payload: " + platform)
+    if platform == "linux":
+        require(payload.get("platform") == "Linux x86_64" and payload.get("dependencies") == lock,
+                "Retained Linux dependency lock does not match the payload")
+        binary = list(lock["downloads"].values())
+        extra = sdk_source_records(source_lock, lock["qt"]) + runtime_source_records(source_lock, lock["downloads"]["runtime"])
+        deployed = {entry["path"]: entry.get("sha256") for entry in payload["files"]}
+        for name, member in zip(LINUX_PROVENANCE, prov_paths):
+            require(deployed.get("usr/share/transcribe/" + name) == files[member], "Retained provenance does not match the payload")
+        extra += apt_downloads(*(metadata[member] for member in prov_paths), payload)
+    else:
+        inno = json.loads(committed["packaging/windows/inno-setup.json"])
+        whisper = json.loads(committed_file(project, commit, "packaging/linux/dependencies.json"))["downloads"]["whisper"]
+        require(payload.get("platform") == "Windows 11 x64" and payload.get("downloads") == lock["downloads"]
+                and payload.get("installer_compiler") == inno and payload.get("whisper") == lock["whisper"]["revision"]
+                == whisper["revision"], "Retained Windows dependency lock does not match the payload")
+        binary = lock["downloads"]
+        sdk = source_lock["windows_sdk_dependencies"]
+        require(sdk["qt"] == lock["qt"], "Retained Windows SDK sources do not match Qt")
+        extra = [*sdk["downloads"], sdk["upstream_qt_binary"], *inno.values(), whisper]
+    expected = binary + source_records(source_lock, binary, lock["qt"]) + extra
+    require({record["filename"]: record for record in index["downloads"]} == {record["filename"]: record for record in expected},
+            "Missing, unexpected or mismatched retained dependency records: " + platform)
+
+
+def check_materials(directory, version, source, app, inputs, project):
     linux, windows, setup, sources = names(version)
     linux_manifest = read_json(directory / (linux + ".json"))
     windows_manifest = read_json(directory / (windows + ".manifest.json"))
@@ -116,22 +211,14 @@ def check_materials(directory, version, source, app, inputs):
                          (windows + ".build-inputs.tar.gz", zip_validation.get("build_inputs_sha256"))]:
         require((app | inputs)[name]["sha256"] == actual, "Artifact does not match package evidence: " + name)
     for platform, manifest, label in [("linux", linux_manifest, linux), ("windows", windows_manifest, windows)]:
-        expected = directory / (label + ".build-inputs.tar.gz")
-        with tarfile.open(expected, "r|gz") as archive:
-            first = archive.next()
-            require(first is not None and first.name == "build-inputs.json" and first.isfile()
-                    and 0 < first.size <= 16 * 1024 * 1024, "Missing build-input index: " + platform)
-            retained = json.load(archive.extractfile(first))
-        require(retained.get("kind") == "verified-build-inputs" and retained.get("schema") == 1,
-                "Invalid build-input index: " + platform)
         if platform == "linux":
             # The AppImage sidecar adds only the artifact digests after archival.
             payload = {key: value for key, value in manifest.items() if key != "artifacts"}
             embedded_hash = hashlib.sha256((json.dumps(payload, indent=2) + "\n").encode()).hexdigest()
         else:
+            payload = manifest
             embedded_hash = inputs[windows + ".manifest.json"]["sha256"]
-        require(retained["files"].get("materials/package-manifest.json") == embedded_hash,
-                "Retained manifest does not describe the selected payload: " + platform)
+        check_input_archive(directory / (label + ".build-inputs.tar.gz"), platform, payload, embedded_hash, project, source)
     with tarfile.open(directory / sources, "r:gz") as archive:
         cmake = archive.extractfile(f"Transcribe-{version}/CMakeLists.txt")
         require(archive.pax_headers.get("comment") == source and cmake is not None
@@ -172,7 +259,7 @@ def index(records, expected):
     return result
 
 
-def verified_distribution(materials, version, source, application=None):
+def verified_distribution(materials, version, source, application=None, project=PROJECT):
     require(isinstance(source, str) and re.fullmatch(r"[a-f0-9]{40}", source), "Expected full application commit SHA")
     actual_inputs = inventory(materials, version, "build-inputs")
     distribution = read_json(materials / DISTRIBUTION)
@@ -191,7 +278,7 @@ def verified_distribution(materials, version, source, application=None):
         with zipfile.ZipFile(application / windows) as package:
             require(package.read("Transcribe/package-manifest.json") == (materials / (windows + ".manifest.json")).read_bytes(),
                     "ZIP embedded manifest does not match the retained manifest")
-    check_materials(materials, version, source, app, inputs)
+    check_materials(materials, version, source, app, inputs, project)
     return list(app.values()), actual_inputs
 
 
@@ -254,7 +341,7 @@ def stage(args, project):
         manifest = dict(schema=1, application_version=version, source=source, source_offer=source_url(version),
                         application_assets=local_app, build_input_assets=local_inputs)
         (materials / DISTRIBUTION).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-        verified_distribution(materials, version, source, application)
+        verified_distribution(materials, version, source, application, project)
         delivery.rename(args.directory)
 
 
