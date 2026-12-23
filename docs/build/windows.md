@@ -58,9 +58,19 @@ installation directory. Until extraction finishes, the last working payload is
 unchanged; cancellation and ordinary extraction failures roll back the new slot.
 Previously committed slots remain until uninstall so a locked previous binary or
 a failed shortcut update cannot mix old and new DLLs. Each upgrade needs disk
-space for the new slot. A forced kill/power loss can leave an inactive slot or
-interrupt Windows' uninstall-log/registry writes; try setup again in the existing
-registered directory. If no entry exists and setup refuses an interrupted first
+space for the new slot. Before changing an existing installation, Setup checks
+its local slot, publisher, uninstaller path and Inno log identity, and snapshots
+its uninstall registration and files in the current Setup's temporary directory.
+After a handled failure, it attempts to restore the previous uninstall files and
+registration. Integrations are updated only after the new uninstall log was saved.
+A sharing violation at the start of log persistence leaves the old log unchanged;
+Setup restores the previous Installed Apps entry if Inno removed it.
+
+This is not crash-safe or a repair mode for arbitrary folders. Forced termination,
+power loss, an unwritable registry or disk, and concurrent filesystem changes can
+prevent recovery. If Setup reports recovery failure, keep the old files and setup
+log. If the previous registration is still valid, retry in that registered directory;
+otherwise get help before editing registry entries or uninstall files. If no entry exists and setup refuses an interrupted first
 installation directory, use a different empty directory and inspect the old one
 before manually removing any files. Never recursively delete a custom directory
 as recovery. Shortcut/PATH errors are logged and surfaced interactively; the active

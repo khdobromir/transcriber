@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import time
 import winreg
 import zipfile
 
@@ -40,6 +41,12 @@ def key_exists(key):
         return False
 
 
+def registry_values(key):
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as handle:
+        return {name: (value, kind) for name, value, kind in
+                (winreg.EnumValue(handle, i) for i in range(winreg.QueryInfoKey(handle)[1]))}
+
+
 def folder(csidl):
     value = ctypes.create_unicode_buffer(260)
     if ctypes.windll.shell32.SHGetFolderPathW(None, csidl, None, 0, value):
@@ -62,7 +69,16 @@ def uninstall(destination, log):
     executable = Path(entry[0].strip('"'))
     require(executable.parent == destination and executable.is_file(), "Unexpected uninstaller; refusing to run it")
     subprocess.run([executable, *SILENT, f"/LOG={log}"], check=True, timeout=180)
-    require(not key_exists(UNINSTALL), "Uninstall entry survived")
+    # Inno's second process must first terminate this launcher before it can
+    # delete the original executable and finish removing the install root.
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        if log.is_file() and "Uninstallation process succeeded." in log.read_text(encoding="utf-8-sig", errors="replace"):
+            break
+        time.sleep(0.1)
+    else:
+        raise RuntimeError("Uninstaller second phase did not report success")
+    require(not executable.exists() and not key_exists(UNINSTALL), "Uninstaller or registration survived")
 
 
 def main():
@@ -187,6 +203,54 @@ def main():
         old_slots = sorted(custom.glob("application-*"))
         old_path = (f"{baseline};{old / 'bin'}", winreg.REG_EXPAND_SZ)
         require(registry_value(ENVIRONMENT, "Path") == old_path, "Previous PATH integration is wrong")
+        old_registration = registry_values(UNINSTALL)
+        previous_uninstaller = Path(old_registration["UninstallString"][0].strip('"'))
+        previous_files = {file: digest(file) for file in
+                          (previous_uninstaller, previous_uninstaller.with_suffix(".dat"), old / "bin/transcribe-gui.exe")}
+
+        def require_previous(label):
+            require(registry_values(UNINSTALL) == old_registration and installed_root(custom, "0.0.0") == old,
+                    f"{label}: previous Installed Apps registration changed")
+            require(all(digest(file) == checksum for file, checksum in previous_files.items()),
+                    f"{label}: previous uninstaller, log or application changed")
+            require(sorted(custom.glob("application-*")) == old_slots and digest(start) == start_hash
+                    and digest(desktop) == desktop_hash and registry_value(ENVIRONMENT, "Path") == old_path,
+                    f"{label}: previous integrations changed or a staged payload survived")
+
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, UNINSTALL, 0, winreg.KEY_SET_VALUE) as key:
+            winreg.SetValueEx(key, "DisplayIcon", 0, winreg.REG_SZ, str(portable / "bin/transcribe-gui.exe"))
+            try:
+                run_setup(args.setup, "refuse-unowned-registration", custom, expected=7)
+                require(marker.read_bytes() == b"do not overwrite", "Setup used an unowned registration")
+            finally:
+                value, kind = old_registration["DisplayIcon"]
+                winreg.SetValueEx(key, "DisplayIcon", 0, kind, value)
+        require_previous("refuse-unowned-registration")
+
+        def fail_uninstall_log(label):
+            run_setup(root / "negative.exe", label, custom, ("/fixture=uninstall-log",), expected=4)
+            log = (root / f"{label}.log").read_text(encoding="utf-8-sig")
+            events = ["Will append to existing uninstall log", "Writing uninstall key values",
+                      "Fault fixture: locked previous uninstall log before Save.", "Fatal exception during installation process",
+                      "Rolling back changes", "Previous uninstall information preserved"]
+            positions = [log.find(event) for event in events]
+            require(-1 not in positions and positions == sorted(positions), "Expected late uninstall-log failure and recovery")
+            require_previous(label)
+
+        fail_uninstall_log("uninstall-log-before-uninstall")
+        uninstall(custom, root / "uninstall-recovered.log")
+        require(not previous_uninstaller.exists() and not old.exists() and not start.exists() and not desktop.exists()
+                and registry_value(ENVIRONMENT, "Path") == (baseline, winreg.REG_EXPAND_SZ),
+                "Recovered previous installation could not uninstall normally")
+        run_setup(root / "previous.exe", "previous-reinstalled", custom, ("/LANG=ru", "/TASKS=userpath,desktopicon"))
+        old = installed_root(custom, "0.0.0")
+        old_registration = registry_values(UNINSTALL)
+        previous_files = {file: digest(file) for file in
+                          (previous_uninstaller, previous_uninstaller.with_suffix(".dat"), old / "bin/transcribe-gui.exe")}
+        start_hash, desktop_hash = digest(start), digest(desktop)
+        old_slots = sorted(custom.glob("application-*"))
+        old_path = (f"{baseline};{old / 'bin'}", winreg.REG_EXPAND_SZ)
+        fail_uninstall_log("uninstall-log-before-retry")
         sentinels = [custom / "unrelated.txt", old / "user-file.txt", root / "user-data/Transcriptions/result.txt",
                      root / "user-data/settings.ini", root / "user-data/models/model.placeholder",
                      root / "user-data/history.json"]
@@ -200,16 +264,10 @@ def main():
             require("Rolling back changes" in log, f"{outcome}: no Inno rollback")
             if outcome == "fail":
                 require("transcribe-intentionally-missing-fixture.bin" in log, "Expected write failure path not exercised")
-            require(installed_root(custom, "0.0.0") == old and sorted(custom.glob("application-*")) == old_slots,
-                    f"{outcome}: failed upgrade changed active version or left a staged payload")
-            require(digest(start) == start_hash and digest(desktop) == desktop_hash and
-                    registry_value(ENVIRONMENT, "Path") == old_path, f"{outcome}: integrations changed")
+            require_previous(outcome)
         for label, visible, options in modes:
             reject_incomplete(f"upgrade-{label}", custom, visible, options)
-            require(installed_root(custom, "0.0.0") == old and sorted(custom.glob("application-*")) == old_slots
-                    and digest(start) == start_hash and digest(desktop) == desktop_hash
-                    and registry_value(ENVIRONMENT, "Path") == old_path,
-                    f"{label}: incomplete upgrade changed active files or integrations")
+            require_previous(label)
         # Simulate a still-open previous file without asking Restart Manager to
         # shut down the test harness that holds its handle.
         kernel.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
