@@ -12,12 +12,13 @@ its desktop interface. It does not implement the ASR model or those libraries.
 | nlohmann/json | Vendored single header in source; compiled into CLI/core | 3.12.0; [origin and SHA-256](third_party/README.md) | [MIT](third_party/nlohmann/LICENSE.MIT), also in the header |
 | Qt Quick / QML / Network / Concurrent | Optional GUI build; shared libraries/plugins in binary packages | Minimum 6.8; packaged SDK 6.8.3, recorded in platform manifests | Qt LGPLv3 and applicable third-party notices; see package notices below |
 | whisper.cpp / ggml | Separate CPU executable; built by installer/packagers | Commit `927cfce34f31707e17f2bff35c349632fb9e2c3a` (v1.9.4) | [MIT](https://github.com/ggml-org/whisper.cpp/blob/927cfce34f31707e17f2bff35c349632fb9e2c3a/LICENSE); packaged notices include the actual source license |
-| FFmpeg / ffprobe | Separate media executables; system tools for source installs, bundled in AppImage/ZIP | Platform [Linux](packaging/linux/dependencies.json) / [Windows](packaging/windows/dependencies.json) manifests | FFmpeg LGPL/GPL terms depend on build and linked components; preserve actual package notices |
-| yt-dlp | Separate downloader; standalone binary in AppImage/ZIP | Platform manifests; packaged 2026.08.19 | Upstream source uses Unlicense; standalone dependencies have additional terms, including GPLv3+; actual embedded notices are retained |
+| FFmpeg / ffprobe | Separate media executables; system tools for source installs, bundled in AppImage and Windows packages | Platform [Linux](packaging/linux/dependencies.json) / [Windows](packaging/windows/dependencies.json) manifests | FFmpeg LGPL/GPL terms depend on build and linked components; preserve actual package notices |
+| yt-dlp | Separate downloader; standalone binary in AppImage and Windows packages | Platform manifests; packaged 2026.08.19 | Upstream source uses Unlicense; standalone dependencies have additional terms, including GPLv3+; actual embedded notices are retained |
 | Whisper GGML models | Downloaded/imported user data, never bundled | Revisions, filenames and SHA-256 in [models.tsv](scripts/models.tsv) | Supplier MIT terms: [Whisper](https://github.com/openai/whisper/blob/main/LICENSE), [model repository](https://huggingface.co/ggerganov/whisper.cpp) |
 | Silero VAD GGML | Downloaded/imported user data | [models.tsv](scripts/models.tsv) | [Silero MIT](https://github.com/snakers4/silero-vad/blob/master/LICENSE), [GGML repository](https://huggingface.co/ggml-org/whisper-vad) |
 | AppImage runtime, Linux libraries, fonts and CA certificates | Linux package payload | Package manifest and Linux provenance records | Original package/runtime notices retained in AppImage |
-| MSVC runtime | Windows package payload | Build's redistributable SDK and package manifest | Microsoft redistributable terms; see Windows notices |
+| MSVC CRT / D3D compiler | Windows package payload | Visual Studio and Windows SDK redist paths and package manifest | Microsoft redistributable terms; see Windows notices |
+| Inno Setup | Setup/uninstaller only | [Pinned compiler and source](packaging/windows/inno-setup.json) | [Inno Setup license](packaging/windows/licenses/Inno-Setup.txt); copyright and site notices retained |
 
 The source archive contains Transcribe, the vendored JSON header, license texts,
 packaging manifests and project-specific patches. It does not contain Qt SDKs,
@@ -28,8 +29,9 @@ user results remain outside both binary packages.
 
 - [Linux notices](packaging/linux/THIRD-PARTY.md): AppImage libraries/tools,
   `usr/share/transcribe/licenses`, system-library provenance and SDK/runtime inputs.
-- [Windows notices](packaging/windows/THIRD-PARTY.md): ZIP tools/DLLs,
+- [Windows notices](packaging/windows/THIRD-PARTY.md): Installer and ZIP tools/DLLs,
   `licenses/`, Qt/FFmpeg/yt-dlp notices and redistributable runtime.
+- [Distribution audit](docs/build/distribution-audit.md): actual payload findings, replacement procedure and publication blockers.
 - [Source input mapping](packaging/source-inputs.json): exact archives, revisions,
   checksums and component relationships used by the packaging collectors.
 - [Source materials guide](docs/build/dependency-source-materials.md) and
@@ -38,6 +40,9 @@ user results remain outside both binary packages.
 - [v0.4.0 release](https://github.com/khdobromir/lecture-transcriber/releases/tag/v0.4.0):
   binary/source artifacts, checksums, manifests, build-inputs and validation records.
 
+Use the matching version link in `SOURCE-MATERIALS.txt` and the application
+release notes to find the explicit application source and verified materials in
+[transcriber-build-inputs](https://github.com/khdobromir/transcriber-build-inputs).
 Use notices and source materials for the **actual distributed bytes**. The root
 MIT license does not replace dependency licenses, and a link to this repository
 alone is not the corresponding source for every bundled component. The coverage

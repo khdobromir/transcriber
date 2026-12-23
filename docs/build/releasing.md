@@ -63,12 +63,12 @@ python3 tests/check_linux_candidate.py dist/candidate.json
 ```
 
 ```powershell
-./scripts/package-windows.ps1 -QtRoot C:/Qt/6.8.3/msvc2022_64 -Release -RealSmoke
+./scripts/package-windows.ps1 -QtRoot C:/Qt/6.8.3/msvc2022_64 -Release -RealSmoke -TestInstaller
 ```
 
 Release mode forbids dirty source and skipped tests. Source identity is captured
-before configure and rechecked after final smoke. Windows validates the extracted
-final ZIP before publishing it to the output directory. Linux builds once and
+before configure and rechecked after final smoke. Windows validates the extracted ZIP and installed payload from the same staged tree before
+retaining candidates in the output directory. `-TestInstaller` needs a disposable Windows user/VM. Linux builds once and
 checks that same AppImage SHA-256 in builder and offline clean Ubuntu/Debian,
 without Qt/Python/FFmpeg/yt-dlp installed. Real mode uses the same public input/model
 for local ASR there. No post-acceptance repacking or opportunistic glob selection.
@@ -86,7 +86,7 @@ evidence rather than assigning old test results to changed bytes.
 
 ## Manual scope and privacy
 
-Optional desktop checks cover final ZIP/AppImage hashes on clean Windows 11 and native Linux:
+Desktop checks cover the exact setup/ZIP/AppImage hashes on clean Windows 11 and native Linux:
 Unicode unpack, first model import/download, local ASR, cancel/close/retry/history,
 TXT/SRT/VTT, keyboard, dialogs, clipboard and display scales. Record small,
 medium+VAD and turbo/chunks as actually exercised. Service URL/cache/network
@@ -101,11 +101,10 @@ scope to later releases. Record each release's actual testing scope explicitly.
 Every result names OS/build and source/package/input/model hashes. Private media,
 URLs/cookies/transcripts remain local; CI uses pinned public fixtures. Server
 2022 with SDK is not a clean Windows 11 desktop; offscreen is not native portal
-testing; short ASR smoke is not WER. Package verification, including manual
-desktop testing, is optional and is not a prerequisite for release publication.
-This policy was set by the maintainer on 2026-10-11. Keep existing automated smoke
-and internal integrity checks enabled; record missing checks and known limitations
-without presenting them as passed.
+testing; short ASR smoke is not WER. The maintainer's 2026-10-11 policy allowed explicitly recorded manual exceptions
+for previous releases. For the new installer, require clean, standard-user
+Windows 11 lifecycle acceptance on the exact setup. Do not treat skipped tests
+or blockers in the [distribution audit](distribution-audit.md) as passes.
 
 ## Binary source and notice materials
 
@@ -143,59 +142,133 @@ combined set, preserving explicit limitations and original legal texts.
 The [pre-modernization inventory](../archive/releasing-before-modernization.md)
 retains the detailed historical component/recipe investigation.
 
-## Authorized merge and publication
+## Authorized staging and publication (two repositories)
 
-### Asset integrity without standalone checksum files
+The main `khdobromir/transcriber` release gets exactly three uploaded assets:
+`Transcribe-<version>-windows-x64-setup.exe`, `Transcribe-<version>-windows-x64.zip`,
+`Transcribe-<version>-linux-x86_64.AppImage`. GitHub-generated source archives do not count.
 
-Starting with 0.4.1, do not generate or upload `.sha256`, `SHA256SUMS`,
-`SHA256SUMS.txt` or other checksum-only assets. Package/build-input digests remain
-in the adjacent manifests/validation JSON. Clean-container smoke obtains expected
-AppImage/audio/model hashes from the checked candidate record and verifies the
-mounted bytes directly; it requires no checksum file.
+The matching `khdobromir/transcriber-build-inputs` release gets the explicit
+application source archive, both platform build-input archives, AppImage and ZIP
+manifests, ZIP and setup validation, CI/run/source-offer records, and `distribution.json`
+(the cross-repository inventory). The [checker](../../scripts/release_assets.py)
+defines exact names for both sets. No standalone checksum assets. Preserve the
+legacy single-repository inventory and dated notes on already published releases;
+`release_assets.py inventory` and `verify-github` without `--set` still check it.
 
-Stage the already-tested bytes under canonical versioned names without repacking.
-Keep the full application source archive and both platform build-input archives,
-notices, technical manifests and validation/source-offer evidence. The exact
-12-file set is defined by [release_assets.py](../../scripts/release_assets.py).
-Keep additional CI logs and local inventory outside `assets/`; never include
-private recordings, model weights or credentials in public evidence.
+The verified v0.5.0 retained archives were 1,418,844,489 bytes (Linux) and
+995,804,891 bytes (Windows). Both are below GitHub's per-asset 2 GiB limit.
+Staging refuses an asset at or above the limit; if actual future candidates exceed
+it, require a separately reviewed verified split/reassembly procedure before
+publication. No LFS or large files in Git history.
+
+### Stage the exact final-SHA artifacts
+
+From the clean application checkout at the selected final master SHA, after the
+three manual workflows above have succeeded, download artifacts into isolated
+directories. Set `version` from CMake and use explicit candidate/run paths. Keep
+evidence and GitHub JSON outside the asset directories.
 
 ```sh
-python3 scripts/release_assets.py inventory "$delivery/assets" --version "$version" > "$delivery/asset-inventory.json"
+version=$(PYTHONPATH=scripts python3 -c 'from pathlib import Path; from package_source import application_version; print(application_version(Path.cwd()))')
+source=$(git rev-parse HEAD)
+work=/absolute/path/to/isolated-workspace
+mkdir -p "$work/evidence"
+gh run download "$LINUX_RUN" -n Transcribe-linux-x86_64 -D "$work/linux"
+gh run download "$WINDOWS_RUN" -n Transcribe-windows-x64 -D "$work/windows"
+fields=workflowName,event,headSha,status,conclusion,url
+gh run view "$LINUX_RUN" --json "$fields" > "$work/evidence/linux-ci-artifact.json"
+gh run view "$WINDOWS_RUN" --json "$fields" > "$work/evidence/windows-ci-artifact.json"
+gh run view "$REAL_WHISPER_RUN" --json "$fields" > "$work/real-whisper-run.json"
+# Inspect each run's jobs and the real-smoke and installer steps. Set these to
+# the actual extracted paths (upload-artifact can preserve a dist/ prefix):
+linux_candidate="$work/linux/dist/candidate.json"
+windows_zip="$work/windows/Transcribe-<actual candidate filename>.zip"
+# Obtain the exact source archive digest for the source-offer review:
+git archive --format=tar.gz --prefix="Transcribe-$version/" "$source" > "$work/review-source.tar.gz"
+sha256sum "$work/review-source.tar.gz" "$windows_zip.build-inputs.tar.gz"
 ```
 
-After **separate publication authorization**, upload only that checked set.
-Query GitHub's release JSON after upload and require every asset's `digest`
-(`sha256:<hex>`) and size to match the freshly recomputed local inventory:
+Prepare these JSON records (actual data only, no private paths, URLs, models,
+credentials or transcripts):
+
+- `evidence/release-validation.json`: `application_version`, `source`,
+  `real_whisper_run` (object from the command above), and `manual` (object
+  recording actual desktop acceptance, OS/build and asset hashes, including
+  `windows_11_setup` with `sha256`, `os_build` and `outcome: "passed"` only for the exact
+  accepted setup). Record all other unverified scenarios. Staging copies in
+  the exact-container `linux_clean` evidence from the Linux artifact.
+- `evidence/source-offer-verification.json`: `application_version`, `source`,
+  `source_archive_sha256`, `build_inputs_sha256` (object with `linux`, `windows`),
+  `materials_reviewed: true`, `blocking_issues: []` and a nonempty `review`
+  citing the actual notices, source provenance and replacement/relink evidence.
+  Do not set these success fields while material obligations are unresolved.
 
 ```sh
-gh api "repos/khdobromir/transcriber/releases/tags/v$version" > "$delivery/github-release.json"
-python3 scripts/release_assets.py verify-github "$delivery/assets" --version "$version" --github-json "$delivery/github-release.json"
+delivery="$work/delivery"
+python3 scripts/release_assets.py stage "$delivery" --version "$version" --source "$source"   --linux-candidate "$linux_candidate" --windows-zip "$windows_zip" --evidence "$work/evidence"
+python3 scripts/release_assets.py inventory "$delivery/build-inputs" --set build-inputs   --version "$version" --source "$source"
+python3 scripts/release_assets.py inventory "$delivery/application" --set application   --materials "$delivery/build-inputs" --version "$version" --source "$source"
 ```
 
-On a missing digest, mismatch, extra/missing asset or incomplete upload, the
-verification command fails; do not silently use an old checksum file as fallback. This uses
-[GitHub's release-asset digest API](https://docs.github.com/en/rest/releases/assets#get-a-release-asset).
-GitHub's automatically generated `Source code (zip/tar.gz)` links are not uploaded
-assets; independently compare those archives with the checked tagged tree.
-Preserve historical release checksum files and their dated instructions.
+### Owner actions, only after separate authorization
 
-### Authorized owner actions
+1. Merge through the normal workflow; test exact final `master` before tagging.
+   Create an annotated `vX.Y.Z` only if absent. Verify local and remote peeled
+   application tags both point to the checked application commit. Create the
+   separate materials tag on the reviewed documentation tree in that repository.
+   Never reuse or move a tag. Both release titles use `vX.Y.Z`; prerelease
+   suffixes require `--prerelease` on both (and no stable/latest promotion).
+2. In **both** release notes include the literal line ``Application commit: `<full SHA>` ``
+   with the application's full SHA. Link directly from the application notes
+   to `https://github.com/khdobromir/transcriber-build-inputs/releases/tag/v<version>`
+   under **Corresponding source and build materials**. Put the reciprocal
+   application release/commit link and any component rebuild notes in the
+   materials release. `SOURCE-MATERIALS.txt` in the packages carries the same
+   version-specific offer. Preserve a public offer for as long as binaries are
+   available and longer where the applicable terms require it.
+3. Create and check the materials draft first (substitute `MATERIALS_ID` from
+   the draft release's REST record; list `/releases` as owner). Only then
+   publish materials. The gate below fetches public release metadata without
+   GitHub CLI credentials and checks filenames, upload state, size, digest,
+   tag and application commit. Also independently download and verify public
+   materials with the same inventory before publishing the binaries.
 
-1. After maintainer authorization, merge the candidate into master
-   with a Conventional Commit, e.g. `chore(release): merge vX.Y.Z into master`.
-2. Record final master SHA; dispatch the three workflows as above and confirm
-   every successful run tested that SHA, including its real steps and final package
-   artifacts. If the code/payload tree changed, rebuild affected artifacts and
-   refresh evidence; old candidate results do not describe changed bytes.
-3. Match exact-SHA manifests, checksums, manual scope and complete material set.
-4. Confirm the tag is absent. Create an annotated `vX.Y.Z` on checked master;
-   compare `git rev-parse vX.Y.Z^{commit}` and the remote peeled tag.
-5. Prepare notes and the already-checked assets; exclude private logs/media/model
-   weights. Publish those bytes without repacking. There is no automatic release
-   publication workflow in this repository.
-6. Independently download/rehash public assets to a new directory and smoke them.
-   Check the GitHub source archive and its tagged tree separately.
-7. Record final-SHA runs, tag, release and hashes in validation. Clean only
-   provenance-checked task-owned temporary outputs, preserving retained evidence,
-   build inputs and all user data. Do not remove unrelated branches or files.
+   ```sh
+   materials_repo=khdobromir/transcriber-build-inputs
+   main_repo=khdobromir/transcriber
+   gh release create "v$version" -R "$materials_repo" --verify-tag --draft      --title "v$version" --notes-file "$work/materials-notes.md" "$delivery/build-inputs/"*
+   gh api "repos/$materials_repo/releases/$MATERIALS_ID" > "$work/materials-github.json"
+   python3 scripts/release_assets.py verify-github "$delivery/build-inputs" --set build-inputs      --version "$version" --source "$source" --github-json "$work/materials-github.json"
+   gh release edit "v$version" -R "$materials_repo" --draft=false
+   python3 scripts/release_assets.py verify-public-sources "$delivery" --version "$version" --source "$source"
+   mkdir "$work/public-materials"
+   find "$delivery/build-inputs" -maxdepth 1 -type f -printf '%f\n' | while IFS= read -r name; do
+     curl --fail --location --output "$work/public-materials/$name" \
+       "https://github.com/$materials_repo/releases/download/v$version/$name" || exit 1
+   done
+   python3 scripts/release_assets.py verify-github "$work/public-materials" --set build-inputs      --version "$version" --source "$source" --github-json "$work/materials-github.json"
+   ```
+
+4. Only after that succeeds, stage the binary release as a draft. Verify uploaded
+   bytes against the already tested local set and recheck public source access
+   immediately before the final manual publish. Use the actual `APPLICATION_ID`.
+
+   ```sh
+   gh release create "v$version" -R "$main_repo" --verify-tag --draft      --title "v$version" --notes-file "$work/application-notes.md" "$delivery/application/"*
+   gh api "repos/$main_repo/releases/$APPLICATION_ID" > "$work/application-github.json"
+   python3 scripts/release_assets.py verify-github "$delivery/application" --set application      --materials "$delivery/build-inputs" --version "$version" --source "$source"      --github-json "$work/application-github.json"
+   python3 scripts/release_assets.py verify-public-sources "$delivery" --version "$version" --source "$source"
+   gh release edit "v$version" -R "$main_repo" --draft=false
+   ```
+
+5. Download public binaries into a new directory and run the same exact-set
+   verifier against freshly fetched public release metadata. Smoke the actual
+   downloads and compare GitHub-generated application source archives with the
+   tagged tree separately. Record final-SHA runs, tags, URLs and hashes. Do not
+   modify historical releases. If verification fails, stop and investigate; do
+   not overwrite tested public assets or fall back to old checksum files.
+
+There is no automatic tag, asset upload or publication workflow. See
+[GitHub release asset digests](https://docs.github.com/en/rest/releases/assets#get-a-release-asset)
+and the [distribution audit](distribution-audit.md) for obligations and blockers.

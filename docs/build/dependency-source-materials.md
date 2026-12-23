@@ -6,7 +6,13 @@
 Collection retains untrusted source/recipe data without executing it. Hashes,
 parent mappings and build settings are part of review; retaining archives alone
 is not a promise of byte-reproducible upstream binaries or legal completeness.
-The application source archive is distributed separately from build-inputs.
+The explicit application source archive and both platform build-input archives
+are assets on the matching [build-inputs release](https://github.com/khdobromir/transcriber-build-inputs/releases),
+not on new application releases. Use its `distribution.json` and the commit SHA
+in both releases to select the correct materials. Older releases retain their
+original layouts. Never use GitHub-generated archives of the documentation-only
+repository as application source. See the [audit](distribution-audit.md) and
+[release procedure](releasing.md) for what must be verified before publication.
 
 ## Cargo registry sources inside FFmpeg dependencies
 
@@ -44,6 +50,13 @@ files and generated feature/config headers. `settings.json` records Qt version
 and original file hashes. Only SDK-internal symlinks are allowed and their targets
 are recorded. Version mismatch, missing configuration or an escaping link stops
 packaging. This complements Qt module sources, not byte-identical SDK reproduction.
+
+For the Windows Qt software rasterizer, the lock binds the deployed DLL to the
+matching Qt prebuild and the original Mesa 11.2.2 and LLVM 3.6.2 archives.
+The Windows input archive also retains the pinned Inno Setup compiler/source
+and the exact `.iss` script. See the audit for remaining provenance and
+redistribution checks. Microsoft redist binaries are in the payload, not a
+source archive; no Microsoft SDK or private signing material is retained.
 
 ## Readline in Linux yt-dlp
 

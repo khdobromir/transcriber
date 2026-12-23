@@ -1,4 +1,4 @@
-# Windows build and ZIP packaging
+# Windows build, installer and ZIP packaging
 
 [Source build](from-source.md) · [User installation](../user/quick-start.md)
 · [Manual acceptance](../testing/manual.md)
@@ -7,28 +7,99 @@ The distribution target is Windows 11 x64. CI executes MSVC/Qt on Windows Server
 2022 runners; that does not replace a clean Windows 11 desktop check. Local
 cross-compilation proves compilation only, not native process/DLL behavior.
 
-Install Visual Studio 2022 C++ workload/Windows SDK, CMake 3.24+, Git, Python
+Install Visual Studio 2022 C++ workload/Windows SDK, CMake 3.24+, Git, PowerShell 7, Python
 3.11+ and official shared Qt 6.8.3 MSVC x64. In PowerShell from the repository:
 
 ```powershell
 ./scripts/package-windows.ps1 -QtRoot C:/Qt/6.8.3/msvc2022_64
 # A clean release candidate with additional public-fixture real ASR:
-./scripts/package-windows.ps1 -QtRoot C:/Qt/6.8.3/msvc2022_64 -Release -RealSmoke
+./scripts/package-windows.ps1 -QtRoot C:/Qt/6.8.3/msvc2022_64 -Release -RealSmoke -TestInstaller
 ```
 
-The packager creates its own work tree, builds/tests Transcribe, deploys Qt/QML,
-builds pinned whisper.cpp, verifies downloaded FFmpeg/yt-dlp hashes, and validates
-the **final ZIP** after extracting it into a fresh Unicode path. It does not
-install an application globally or publish a Release. `-WorkDirectory` and
-`-Destination` select workspace/output. Diagnostic-only `-SkipTests` is recorded
-in the manifest; release mode rejects it and a dirty source tree.
+The packager builds/tests Transcribe once, deploys Qt/QML, builds pinned
+whisper.cpp and verifies the FFmpeg/yt-dlp hashes. One staged tree produces both
+the final ZIP and `-setup.exe`. The script downloads the exact Inno Setup 6
+compiler from [its lock](../../packaging/windows/inno-setup.json), verifies its
+SHA-256 and extracts it in upstream portable mode into that run's work directory.
+It neither installs the application nor publishes a Release by default.
+`-WorkDirectory` and `-Destination` select workspace/output. Diagnostic-only
+`-SkipTests` is recorded; release mode rejects it and a dirty tree.
 
-`dist` contains a uniquely named version/source/run ZIP, validation JSON with
-ZIP/build-input SHA-256 hashes, and retained `.build-inputs.tar.gz`. No standalone
-checksum files are generated. Existing artifacts are not
-overwritten. Identity is captured before configure and rechecked before packing
-and after smoke. A final release needs both the complete application source and
-the verified input/source-material set, not build inputs alone.
+`-TestInstaller` **requires a disposable Windows user or VM** without any
+Transcribe installation or shortcuts. It exercises HKCU, the Start Menu,
+desktop, installed CLI/GUI and uninstaller. Do not use it on your personal account.
+
+`dist` receives a version/source/run ZIP and setup EXE, their manifest/validation
+JSON and retained `.build-inputs.tar.gz`. The sidecars tie both binaries to the
+same source and payload. No standalone checksum files are generated; existing
+candidates are not overwritten. Use the [release procedure](releasing.md) to
+stage canonical names and publish matching source materials before the binaries.
+
+## Installation and upgrades
+
+Setup is per-user, defaults to `%LOCALAPPDATA%\Programs\Transcribe` and
+accepts a custom empty local directory (Unicode and spaces supported). It refuses
+an existing portable or unrelated nonempty directory, and roots/paths through
+junctions and symbolic links. Upgrade or same-version repair uses the existing
+installation path; uninstall first to relocate or downgrade. A stable AppId
+provides a single Installed Apps entry. Start Menu is included; desktop shortcut
+and user PATH are opt-in. The Finish page can launch the GUI. English and Russian
+are available. A new terminal is needed to pick up PATH changes. PATH points to
+the active installed `bin`, not to an extracted ZIP.
+
+Close the app and its CLI tasks before updating. Setup uses Restart Manager
+without forced termination to offer to close running installed components. Do not
+choose to skip a file after a disk or permission error: setup checks completeness
+before activating a payload. New files go to a private, unique slot in the same
+installation directory. Until extraction finishes, the last working payload is
+unchanged; cancellation and ordinary extraction failures roll back the new slot.
+Previously committed slots remain until uninstall so a locked previous binary or
+a failed shortcut update cannot mix old and new DLLs. Each upgrade needs disk
+space for the new slot. A forced kill/power loss can leave an inactive slot or
+interrupt Windows' uninstall-log/registry writes; try setup again in the existing
+registered directory. If no entry exists and setup refuses an interrupted first
+installation directory, use a different empty directory and inspect the old one
+before manually removing any files. Never recursively delete a custom directory
+as recovery. Shortcut/PATH errors are logged and surfaced interactively; the active
+`bin` path can be located via the Installed Apps icon path or setup log.
+
+Uninstall via Windows Installed Apps, or call the registered uninstaller. Inno
+removes the file paths it installed; there is no recursive removal of the install
+root. Do not place user data at paths belonging to application files. Unrelated
+files, models, settings, history and default transcripts are not removed. Portable
+and installed trees are separate; they may use the same per-user application data.
+
+```powershell
+$Setup = (Resolve-Path .\Transcribe-<version>-windows-x64-setup.exe).Path
+Start-Process -FilePath $Setup -Wait -PassThru -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LANG=en /DIR="C:\Apps\Transcribe" /TASKS="userpath,desktopicon" /LOG="C:\Temp\transcribe-setup.log"'
+# Obtain the actual executable path from Installed Apps / its HKCU UninstallString:
+Start-Process -FilePath '<registered uninstaller path>' -Wait -PassThru -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG="C:\Temp\transcribe-uninstall.log"'
+```
+
+For automation, check the process exit code and resulting Installed Apps entry;
+exit 0 indicates Inno completed, 5 indicates cancellation/rollback during install,
+and 7 means prepare-to-install refused (for example a downgrade or nonempty
+folder). See [Inno exit codes](https://jrsoftware.org/ishelp/topic_setupexitcodes.htm).
+
+## Optional Authenticode signing
+
+Only use a legitimate publisher certificate available to the signing account.
+Build with the Windows SDK `signtool` on PATH. Pass Inno a named SignTool command
+containing its `$f` placeholder; this signs the setup and embedded uninstaller
+before their hashes and validation are recorded. For example, with the approved
+certificate already in the current user's store (substitute its thumbprint):
+
+```powershell
+$SignCommand = 'signtool.exe sign /sha1 CERTIFICATE_THUMBPRINT /fd SHA256 /tr https://timestamp.digicert.com /td SHA256 $f'
+./scripts/package-windows.ps1 -QtRoot C:/Qt/6.8.3/msvc2022_64 -Release -RealSmoke -TestInstaller -SignToolCommand $SignCommand
+Get-AuthenticodeSignature -LiteralPath 'path\to\tested-setup.exe'
+# On the isolated test OS, also verify the registered installed uninstaller.
+```
+
+Confirm the publisher, trusted chain and timestamp on both. Do not re-sign or
+replace bytes after acceptance. No signing material is in Git or CI, and an
+unsigned setup can trigger Windows SmartScreen warnings. This option does not
+sign the app EXEs or third-party DLLs.
 
 ## Runtime and native integration
 
@@ -54,12 +125,12 @@ marker fixture. Do not weaken these checks to simplify packaging.
 
 ## Validation boundaries
 
-The final ZIP smoke verifies manifest/file hashes, CRT placement, PE flags,
+The ZIP and native installed smoke verify manifest/file hashes, CRT placement, PE flags,
 Unicode unpack and startup with minimal PATH and cleared SDK overrides.
 `-RealSmoke` adds QML/Backend → extracted CLI → bundled Whisper with pinned public
 Russian speech/small model and bounded exports. That harness itself uses the Qt
 SDK; the independent deployed startup and clean desktop check are distinct.
-Tests preserve diagnostics on failure; private recordings/models are not public
+The installer lifecycle check also verifies both output trees match, tasks, Unicode paths, cancellation, failure, upgrade, downgrade and uninstall. Tests preserve diagnostics on failure; private recordings/models are not public
 artifacts. Read [candidate validation](../testing/candidate-validation.md),
 [notices](../../packaging/windows/THIRD-PARTY.md) and
 [release procedure](releasing.md) before distribution.

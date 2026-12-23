@@ -48,6 +48,10 @@ Stable release: [v0.5.0](https://github.com/khdobromir/transcriber/releases/tag/
 | [Linux AppImage](https://github.com/khdobromir/transcriber/releases/download/v0.5.0/Transcribe-0.5.0-linux-x86_64.AppImage) | x86_64, glibc 2.39+ | Make the file executable and open it |
 | [Windows ZIP](https://github.com/khdobromir/transcriber/releases/download/v0.5.0/Transcribe-0.5.0-windows-x64.zip) | Windows 11 x64 | Extract the whole ZIP and run `bin\transcribe-gui.exe` |
 
+The upcoming release adds a per-user Windows installer alongside the portable ZIP.
+It is not part of v0.5.0. See the [installer guide](docs/build/windows.md#installation-and-upgrades)
+and the [corresponding-source repository](https://github.com/khdobromir/transcriber-build-inputs).
+
 Qt, CPU Whisper, FFmpeg and standalone yt-dlp are bundled; no separate Python,
 Qt SDK or compiler is needed to run the packages. **Recognition models and Silero VAD are separate downloads.**
 GPU acceleration, macOS, ARM and musl/Alpine are outside these packages' supported targets.

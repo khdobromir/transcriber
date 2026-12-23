@@ -44,3 +44,31 @@ is retained as historical context. For v0.4.0, the maintainer waived Ubuntu
 desktop acceptance, cookies and a 10–15 minute recording; those checks were not
 claimed passed. See the [release journal](../releases/v0.4.0/validation.md).
 Each release records its actual testing scope and remaining limitations.
+
+## Installer acceptance on clean Windows 11 x64 (upcoming release)
+
+Use a disposable VM snapshot with a **standard user**, no SDK/runtime prepared
+for this app and no real models/history. Check the exact release setup digest
+and record OS/build, app commit, package SHA-256 and outcomes in the candidate
+validation record. The automated Server 2022 lifecycle is not this check.
+
+- Open setup in English and Russian; verify publisher/product/version/icon,
+  directory selection, no elevation, optional tasks and Finish launch. If
+  signed, verify setup and installed uninstaller signature and timestamp.
+- Test default and custom space/Unicode paths. Verify Start Menu, independently
+  toggle desktop/PATH on reinstall, then run `transcribe --version` in a new
+  terminal. Run one real public-media task; check bundled Whisper and exports.
+- Keep a separate extracted ZIP; confirm setup refuses that directory and the
+  ZIP remains runnable. Seed settings, history, a small model and transcripts
+  in the disposable profile; add unrelated files in the install root and slot.
+- Upgrade via the previous test fixture (when no shipped prior installer exists)
+  or an older installer. Try with a real task running, verify graceful close
+  or cancel/wait, and confirm the same Installed Apps entry, data and new links.
+  Test downgrade refusal. During extraction cancel, run out of space or force
+  a controlled write failure; verify the previous app still starts. Test VM
+  interruption during extraction, restart and retry without removing user files.
+- Silent uninstall using the registered executable; verify owned files and
+  integration are removed, the ZIP and original PATH entries work, and user
+  data/unrelated files remain. Run an interactive uninstall from Installed Apps
+  as a separate check. Record any interrupted-install leftovers, warnings or
+  missing evidence, not just exit codes.

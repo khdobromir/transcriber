@@ -23,9 +23,12 @@ Linux Qt 6.8.3 installs GUI/CLI to an isolated Unicode prefix and runs installed
 startup plus real GUI/CLI/Whisper. Windows validates the extracted final ZIP with
 minimal PATH before invoking the candidate-only real harness against its CLI.
 The harness uses SDK Qt; independent deployed startup and a clean Windows 11
-manual test provide distinct evidence. Package checks, including manual desktop
-testing, are optional and do not block a release; this is the maintainer policy
-from 2026-10-11. Existing automated smoke and internal integrity checks stay enabled.
+manual test provide distinct evidence. Native Windows CI also installs the final
+setup in a disposable profile, verifies its files against the ZIP, repeats the
+bundled CLI/GUI smoke and checks optional tasks, default/custom Unicode paths,
+upgrade, cancellation, failure, downgrade and uninstall. The new installer
+requires exact-setup clean Windows 11 acceptance; previous explicitly recorded
+manual exceptions do not transfer. No tests are replaced by Wine or static checks.
 
 Retain QtTest/CTest logs, CMake configuration, prerequisites/validation JSON,
 sanitized screenshot, manifest and package checksums. Do not upload models,
@@ -43,7 +46,7 @@ across CPUs. This is integration evidence, not WER measurement.
 | Protocol/cancel/commit | Shared parser vectors, machine control, GUI streaming, partial-output and late-cancel regressions |
 | Model/GUI lifetime | Range/hash/recovery, worker barriers/generations, teardown and retry |
 | Real exports | Actual engine/model/input versions and hashes, preview, completed manifest, bounded TXT/SRT/VTT |
-| Final ZIP/AppImage | Hash/inventory/source policy, clean startup and bundled-tool smoke |
+| Final setup/ZIP/AppImage | Hash/inventory/source policy, clean startup and bundled-tool smoke |
 | Linux installed prefix | Separate prefix/cwd, runtime environment, desktop entry/icon, isolated legacy upgrade |
 | Native desktop | User OS, DPI, dialogs, clipboard, open exports and keyboard checks |
 | Final CI | Actual jobs/real steps on exact final candidate source |

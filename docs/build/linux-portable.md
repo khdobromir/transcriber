@@ -30,8 +30,13 @@ packaging does not download models.
 
 - `dist/Transcribe-<version>-linux-x86_64-*.AppImage`: verified application.
 - Adjacent `.json`: inventory, provenance and SHA-256 of the AppImage and build-input archive. No standalone checksum files are generated.
-- `.build-inputs.tar.gz` and checksum: retained upstream source/tool inputs.
+- `.build-inputs.tar.gz`: retained upstream source/tool inputs.
 - `.cache/linux-package-container/`: downloads, staging and logs.
+
+`usr/share/transcribe/SOURCE-MATERIALS.txt` in the AppDir names the application
+commit and matching public source offer for released binaries. Local build
+outputs remain together; the [release procedure](releasing.md) stages the
+AppImage separately from the input archive and verification JSON.
 
 A candidate command, also used by CI, is:
 

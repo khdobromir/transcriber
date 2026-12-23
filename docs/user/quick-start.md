@@ -47,6 +47,15 @@ Get-FileHash -Algorithm SHA256 -LiteralPath '.\Transcribe-0.5.0-windows-x64.zip'
 After verification, extract the **entire ZIP**, preserve its directories and run
 `bin\transcribe-gui.exe`. Keep its bundled tools together.
 
+### Windows installer (unreleased)
+
+The next release adds `Transcribe-<version>-windows-x64-setup.exe` in addition to
+its portable ZIP. This setup is **not** available for v0.5.0. Verify the setup
+asset the same way as the ZIP. Install per-user, choose an empty folder, then
+open Transcribe from Start. Optional desktop and CLI PATH tasks are on the
+Setup tasks page. To upgrade, use the same directory; to uninstall, use Windows
+Installed Apps. Models and results are kept. See [installation and upgrades](../build/windows.md#installation-and-upgrades).
+
 ## Prepare models and transcribe
 
 1. On **Transcription / Расшифровка**, select `small` for an initial test.

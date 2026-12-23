@@ -16,7 +16,7 @@ temporary HOME; run them without sudo.
 | `installation`, `preflight` | Isolated installer/upgrade/error behavior, smoke prerequisite handling | Your existing installation/data compatibility without a matching scenario |
 | `gui` | Controller/model local-HTTP cases, real QML window/keyboard, DPI 100/150/200% | Native dialogs/portal/clipboard on each desktop |
 | Explicit real smoke | Pinned engine/model/input and checked exports across process/frontend boundary | WER or a general speed/accuracy guarantee |
-| Final package smoke | Actual AppImage/ZIP hashes, clean environment, bundle/source/notice policy | An untested native desktop or a rebuilt artifact |
+| Final package smoke | Actual setup/ZIP/AppImage hashes, clean environment, bundle/source/notice policy | An untested native desktop or a rebuilt artifact |
 
 ```sh
 ctest --preset linux-cli-debug -L unit
@@ -102,8 +102,8 @@ results. Never use personal credentials/media in public CI artifacts.
 Ubuntu GCC/Clang 18, Debian, Arch, native MSVC CLI, Windows Qt ZIP,
 Qt 6.8.3 on Windows and Linux, Qt 6.11.2 on Linux, static analysis and
 ASan/UBSan/LSan. Reliability/cache repeats run on Ubuntu GCC. Test logs and
-configuration are retained even on failure. Native Windows jobs exercise all four
-CLI/GUI Debug/Release development presets before the separate Release ZIP build.
+configuration are retained even on failure. Native Windows jobs exercise CLI Debug/Release, GUI Debug, and the shared
+GUI Release build used to test the ZIP and installer.
 For Windows test DLL deployment, see [Build from source](../build/from-source.md#windows-development).
 [Real Whisper smoke](../../.github/workflows/real-smoke.yml) runs on PRs into
 `master`, by manual dispatch and on its weekly schedule;

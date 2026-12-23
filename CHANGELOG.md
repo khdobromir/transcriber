@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Build a per-user Windows 11 installer from the same verified payload as the
+  portable ZIP. Keep both Windows packages and the Linux AppImage; publish
+  matching sources, build inputs and verification records separately.
+
 - Add manual and automatic speech-language selection in the CLI and GUI, with
   Russian as the default. Use `transcribe --list-languages` to list the supported
   codes. English-only models require `--language en` or English in the GUI.
