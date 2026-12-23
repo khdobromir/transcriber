@@ -71,8 +71,9 @@ before configure and rechecked after final smoke. Windows validates the extracte
 retaining candidates in the output directory. `-TestInstaller` needs a disposable Windows user/VM. Linux builds once and
 checks that same AppImage SHA-256 in builder and offline clean Ubuntu/Debian,
 without Qt/Python/FFmpeg/yt-dlp installed. The reports must identify the expected
-container tags and distinct Docker image IDs; the smoke runs use the inspected IDs. Real mode uses the same public input/model
-for local ASR there. No post-acceptance repacking or opportunistic glob selection.
+container tags and distinct Docker image IDs; the smoke runs use the inspected
+IDs. Each records the manifest hash extracted from the tested AppImage. Real
+mode verifies the same public audio and model hashes in both containers for local ASR. No post-acceptance repacking or opportunistic glob selection.
 
 The builders restore still-pinned inputs from the earlier build-input archives
 listed in `packaging/retained-inputs.json`. This preserves exact bytes when an

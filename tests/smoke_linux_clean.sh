@@ -8,7 +8,7 @@ save_evidence() {
         for file in /tmp/gui.log /tmp/cli.log /tmp/portable-fonts.json /tmp/fontconfig-extract.log /tmp/damaged-fontconfig.log /tmp/damaged-fontconfig.json; do
             if [ -f "$file" ]; then cp -- "$file" /evidence/ || status=1; fi
         done
-        if [ -d /tmp/results ]; then cp -r /tmp/results /evidence/ || status=1; fi
+        if [ -d /tmp/results ]; then cp -R /tmp/results /evidence/ || status=1; fi
     fi
     exit "$status"
 }
@@ -69,6 +69,9 @@ done
 negative=/tmp/transcribe-damaged-fonts
 mkdir -p "$negative"
 (cd "$negative" && /inputs/Transcribe.AppImage --appimage-extract > /tmp/fontconfig-extract.log 2>&1)
+# Tie the archived manifest to bytes extracted from this exact AppImage.
+manifest_sha256=$(sha256sum < "$negative/squashfs-root/package-manifest.json")
+printf '%s\n' "${manifest_sha256%% *}" > /evidence/manifest.sha256
 printf '<fontconfig><broken>' > "$negative/squashfs-root/usr/share/transcribe/fonts.conf"
 damaged_code=0
 TRANSCRIBE_PORTABLE_DIAGNOSTICS=/tmp/damaged-fontconfig.json \

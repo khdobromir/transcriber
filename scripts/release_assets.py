@@ -210,15 +210,14 @@ def check_materials(directory, version, source, app, inputs, project):
                          (linux + ".build-inputs.tar.gz", artifacts.get("build_inputs_sha256")),
                          (windows + ".build-inputs.tar.gz", zip_validation.get("build_inputs_sha256"))]:
         require((app | inputs)[name]["sha256"] == actual, "Artifact does not match package evidence: " + name)
-    for platform, manifest, label in [("linux", linux_manifest, linux), ("windows", windows_manifest, windows)]:
-        if platform == "linux":
-            # The AppImage sidecar adds only the artifact digests after archival.
-            payload = {key: value for key, value in manifest.items() if key != "artifacts"}
-            embedded_hash = hashlib.sha256((json.dumps(payload, indent=2) + "\n").encode()).hexdigest()
-        else:
-            payload = manifest
-            embedded_hash = inputs[windows + ".manifest.json"]["sha256"]
-        check_input_archive(directory / (label + ".build-inputs.tar.gz"), platform, payload, embedded_hash, project, source)
+    # The AppImage sidecar adds only the artifact digests after archival.
+    linux_payload = {key: value for key, value in linux_manifest.items() if key != "artifacts"}
+    linux_manifest_hash = hashlib.sha256((json.dumps(linux_payload, indent=2) + "\n").encode()).hexdigest()
+    for platform, label, payload, checksum in [
+        ("linux", linux, linux_payload, linux_manifest_hash),
+        ("windows", windows, windows_manifest, inputs[windows + ".manifest.json"]["sha256"]),
+    ]:
+        check_input_archive(directory / (label + ".build-inputs.tar.gz"), platform, payload, checksum, project, source)
     with tarfile.open(directory / sources, "r:gz") as archive:
         cmake = archive.extractfile(f"Transcribe-{version}/CMakeLists.txt")
         require(archive.pax_headers.get("comment") == source and cmake is not None
@@ -231,6 +230,7 @@ def check_materials(directory, version, source, app, inputs, project):
     require(native.get("sha256") == app[setup]["sha256"] and native.get("outcome") == "passed"
             and bool(native.get("os_build")), "Missing exact-setup manual Windows 11 acceptance")
     image_ids = set()
+    common_smoke_inputs = None
     for platform, container in LINUX_SMOKE_CONTAINERS.items():
         clean = validation["linux_clean"][platform]
         image_id = clean.get("container_image")
@@ -238,10 +238,16 @@ def check_materials(directory, version, source, app, inputs, project):
                 and image_id.startswith("sha256:") and sha(image_id[7:]) and image_id not in image_ids,
                 "Missing or incorrect Linux smoke container identity: " + platform)
         image_ids.add(image_id)
+        smoke_inputs = clean.get("input_sha256")
         require(clean.get("source") == source and clean.get("sha256") == app[linux]["sha256"]
-                and clean.get("input_sha256", {}).get("APPIMAGE_SHA256") == app[linux]["sha256"]
+                and clean.get("manifest_sha256") == linux_manifest_hash
+                and isinstance(smoke_inputs, dict) and set(smoke_inputs) == {"APPIMAGE_SHA256", "AUDIO_SHA256", "MODEL_SHA256"}
+                and all(sha(value) for value in smoke_inputs.values())
+                and smoke_inputs["APPIMAGE_SHA256"] == app[linux]["sha256"]
+                and (common_smoke_inputs is None or common_smoke_inputs == smoke_inputs)
                 and clean.get("offline") is True and clean.get("real_smoke") is True,
                 "Missing exact AppImage offline real smoke: " + platform)
+        common_smoke_inputs = smoke_inputs
     require(source_offer.get("source_archive_sha256") == inputs[sources]["sha256"]
             and source_offer.get("build_inputs_sha256") == {
                 platform: inputs[label + ".build-inputs.tar.gz"]["sha256"]

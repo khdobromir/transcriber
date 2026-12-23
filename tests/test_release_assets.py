@@ -207,6 +207,8 @@ class SplitDistributionTests(unittest.TestCase):
             write_json(manifest, data)
             inputs = path.with_name(path.name + ".build-inputs.tar.gz")
             archive_inputs(records, cache, inputs, [manifest, *files])
+            if platform == "linux":
+                linux_manifest_hash = digest(manifest)
             input_paths.append(inputs)
             manifests.append(data)
         with zipfile.ZipFile(wp, "w") as archive:
@@ -224,7 +226,8 @@ class SplitDistributionTests(unittest.TestCase):
         for i, (distro, container) in enumerate((("ubuntu-24.04", "ubuntu:24.04"), ("debian-13", "debian:13-slim"))):
             target = candidates / "clean-evidence" / distro / "validation.json"
             target.parent.mkdir(parents=True)
-            write_json(target, dict(source=self.source, sha256=digest(lp), input_sha256={"APPIMAGE_SHA256": digest(lp)},
+            write_json(target, dict(source=self.source, sha256=digest(lp), manifest_sha256=linux_manifest_hash,
+                                    input_sha256={"APPIMAGE_SHA256": digest(lp), "AUDIO_SHA256": "a" * 64, "MODEL_SHA256": "b" * 64},
                                     offline=True, real_smoke=True, container=container, container_image=f"sha256:{i:064x}"))
         source_archive = self.root / self.sources
         archive_application(self.project, self.version, self.source, source_archive)
@@ -386,7 +389,9 @@ class SplitDistributionTests(unittest.TestCase):
                  {ubuntu: reports[debian], debian: reports[ubuntu]}]
         for field, value in [("container", None), ("container_image", None), ("container_image", "sha256:0123"),
                              ("container_image", reports[debian]["container_image"]),
-                             ("sha256", "a" * 64), ("source", "f" * 40), ("input_sha256", {})]:
+                             ("sha256", "a" * 64), ("source", "f" * 40), ("input_sha256", {}), ("manifest_sha256", "f" * 64),
+                             ("input_sha256", dict(reports[ubuntu]["input_sha256"], AUDIO_SHA256="f" * 64)),
+                             ("input_sha256", dict(reports[ubuntu]["input_sha256"], MODEL_SHA256="not-a-hash"))]:
             report = dict(reports[ubuntu])
             if value is None:
                 del report[field]

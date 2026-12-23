@@ -62,7 +62,8 @@ def main():
                 command[2:2] = ["-e", key + "=" + value]
             with (output / "container.log").open("wb") as log:
                 subprocess.run(command, check=True, stdout=log, stderr=subprocess.STDOUT, timeout=900)
-            result = dict(record, container=base, container_image=image_id, offline=True)
+            result = dict(record, container=base, container_image=image_id, offline=True,
+                          manifest_sha256=(output / "manifest.sha256").read_text(encoding="ascii").strip())
             (output / "validation.json").write_text(json.dumps(result, indent=2) + "\n")
         if digest(record_path.parent / record["filename"]) != record["sha256"]:
             raise ValueError("Candidate changed during clean verification")
