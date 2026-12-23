@@ -398,13 +398,19 @@ def main():
     write_provenance(system_sources, source_provenance)
     shutil.copy2(PROJECT / "packaging/linux/THIRD-PARTY.md", appdir / "usr/share/transcribe/THIRD-PARTY.md")
     shutil.copy2(PROJECT / "packaging/linux/dependencies.json", appdir / "usr/share/transcribe/dependencies.json")
+    source_offer = "https://github.com/khdobromir/transcriber-build-inputs/releases/tag/v" + identity["application_version"]
+    (appdir / "usr/share/transcribe/SOURCE-MATERIALS.txt").write_text(
+        f"Corresponding sources and build materials for Transcribe {identity['application_version']}\n"
+        f"Application commit: {identity['source']}\n{source_offer}\n\n"
+        "This offer is intended for published release binaries. Unpublished packages may not have a public source release.\n"
+        "See THIRD-PARTY.md and licenses/ for applicable terms and replacement rights.\n", encoding="utf-8")
     maximum = check_glibc(appdir, lock["minimum_glibc"])
     validate_identity(PROJECT, identity, args.release, args.skip_tests)
     compiler = re.search(r"^CMAKE_CXX_COMPILER:FILEPATH=(.+)$", (build / "CMakeCache.txt").read_text(), re.MULTILINE)
     if not compiler:
         raise ValueError("Cannot determine the configured C++ compiler")
     manifest = dict(identity, schema=1, platform="Linux x86_64", qt=qt_version,
-        release=args.release,
+        release=args.release, source_offer=source_offer,
         toolchain={name: subprocess.check_output(command, text=True).splitlines()[0] for name, command in
                    [("compiler", [compiler[1], "--version"]), ("cmake", ["cmake", "--version"]), ("python", ["python3", "--version"])]},
         glibc_required=maximum, glibc_baseline=lock["minimum_glibc"], tested=not args.skip_tests,

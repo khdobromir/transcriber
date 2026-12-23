@@ -1,72 +1,337 @@
-"""Inventory an exact release set or verify uploaded GitHub asset digests.
-
-Read-only: never uploads, tags, publishes, or rewrites artifacts. Automatically
-generated GitHub source archives are not uploaded assets and are checked separately.
-"""
+"""Stage and verify release assets. Never tags, uploads or publishes anything."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
-from package_source import digest
+import shutil
+import subprocess
+import tarfile
+import tempfile
+import zipfile
+from urllib.request import Request, urlopen
+
+from package_source import digest, validate_identity, version_from_cmake
 
 
-def asset_names(version):
+APPLICATION = "khdobromir/transcriber"
+MATERIALS = APPLICATION + "-build-inputs"
+EVIDENCE = ("linux-ci-artifact.json", "windows-ci-artifact.json", "release-validation.json",
+            "source-offer-verification.json")
+DISTRIBUTION = "distribution.json"
+MAX_ASSET_SIZE = 2 ** 31  # GitHub requires each release asset to be less than 2 GiB.
+
+
+def names(version):
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-(?:alpha|beta|rc)\.[1-9][0-9]*)?", version):
         raise ValueError("Expected X.Y.Z or X.Y.Z-(alpha|beta|rc).N version")
     prefix = "Transcribe-" + version
-    linux = prefix + "-linux-x86_64.AppImage"
-    windows = prefix + "-windows-x64.zip"
-    return sorted([linux, windows, prefix + "-source.tar.gz",
-                   linux + ".build-inputs.tar.gz", windows + ".build-inputs.tar.gz",
-                   linux + ".json", windows + ".manifest.json", windows + ".validation.json",
-                   "linux-ci-artifact.json", "windows-ci-artifact.json",
-                   "release-validation.json", "source-offer-verification.json"])
+    return (prefix + "-linux-x86_64.AppImage", prefix + "-windows-x64.zip",
+            prefix + "-windows-x64-setup.exe", prefix + "-source.tar.gz")
 
 
-def inventory(directory, version):
-    expected = asset_names(version)
+def asset_names(version, kind="legacy"):
+    linux, windows, setup, source = names(version)
+    if kind == "application":
+        return sorted([linux, windows, setup])
+    inputs = [source, linux + ".build-inputs.tar.gz", windows + ".build-inputs.tar.gz",
+              linux + ".json", windows + ".manifest.json", windows + ".validation.json", *EVIDENCE]
+    if kind == "build-inputs":
+        return sorted([*inputs, setup + ".validation.json", DISTRIBUTION])
+    if kind == "legacy":
+        return sorted([*inputs, linux, windows])
+    raise ValueError("Unknown release asset set")
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def sha(value):
+    return isinstance(value, str) and re.fullmatch(r"[a-f0-9]{64}", value) is not None
+
+
+def asset(path, name):
+    require(not path.is_symlink() and path.is_file(), "Expected regular asset: " + name)
+    size = path.stat().st_size
+    require(0 < size < MAX_ASSET_SIZE, "Empty asset or exceeds GitHub's per-asset limit: " + name)
+    return dict(name=name, size=size, sha256=digest(path))
+
+
+def inventory(directory, version, kind="legacy"):
+    expected = asset_names(version, kind)
     actual = sorted(path.name for path in directory.iterdir())
-    if actual != expected:
-        raise ValueError("Release asset set differs: missing=" + str(sorted(set(expected) - set(actual)))
-                         + ", unexpected=" + str(sorted(set(actual) - set(expected))))
-    result = []
-    for name in expected:
-        path = directory / name
-        if path.is_symlink() or not path.is_file() or path.stat().st_size == 0:
-            raise ValueError("Expected nonempty regular asset: " + name)
-        result.append(dict(name=name, size=path.stat().st_size, sha256=digest(path)))
+    require(actual == expected, "Release asset set differs: missing=" + str(sorted(set(expected) - set(actual)))
+            + ", unexpected=" + str(sorted(set(actual) - set(expected))))
+    return [asset(directory / name, name) for name in expected]
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def source_url(version):
+    return f"https://github.com/{MATERIALS}/releases/tag/v{version}"
+
+
+def identity(record, version, source, label):
+    require(record.get("application_version") == version and record.get("source") == source,
+            "Version or application source mismatch: " + label)
+
+
+def check_run(record, workflow, source):
+    require(record.get("workflowName") == workflow and record.get("event") == "workflow_dispatch"
+            and record.get("headSha") == source and record.get("status") == "completed"
+            and record.get("conclusion") == "success"
+            and re.fullmatch(rf"https://github\.com/{APPLICATION}/actions/runs/[0-9]+", record.get("url", "")),
+            "Expected successful exact-source manual run: " + workflow)
+
+
+def check_materials(directory, version, source, app, inputs):
+    linux, windows, setup, sources = names(version)
+    linux_manifest = read_json(directory / (linux + ".json"))
+    windows_manifest = read_json(directory / (windows + ".manifest.json"))
+    zip_validation = read_json(directory / (windows + ".validation.json"))
+    setup_validation = read_json(directory / (setup + ".validation.json"))
+    validation = read_json(directory / "release-validation.json")
+    source_offer = read_json(directory / "source-offer-verification.json")
+    for record, label in [(linux_manifest, linux), (windows_manifest, windows),
+                          (zip_validation, "ZIP validation"), (setup_validation, "setup validation"),
+                          (validation, "release validation"), (source_offer, "source offer")]:
+        identity(record, version, source, label)
+    for manifest, label in [(linux_manifest, linux), (windows_manifest, windows)]:
+        require(manifest.get("dirty") is False and manifest.get("release") is True
+                and manifest.get("tested") is True and sha(manifest.get("source_fingerprint"))
+                and manifest.get("source_offer") == source_url(version), "Not a clean, tested release build: " + label)
+    require(linux_manifest.get("real_smoke") is True and zip_validation.get("real_gui_cli_speech") is True
+            and setup_validation.get("installer_lifecycle") is True
+            and zip_validation.get("dirty") is False and setup_validation.get("dirty") is False,
+            "Missing real package smoke or installed lifecycle validation")
+    artifacts = linux_manifest["artifacts"]
+    for name, actual in [(linux, artifacts.get("image_sha256")), (windows, zip_validation.get("zip_sha256")),
+                         (setup, setup_validation.get("setup_sha256")), (setup, zip_validation.get("setup_sha256")),
+                         (linux + ".build-inputs.tar.gz", artifacts.get("build_inputs_sha256")),
+                         (windows + ".build-inputs.tar.gz", zip_validation.get("build_inputs_sha256"))]:
+        require((app | inputs)[name]["sha256"] == actual, "Artifact does not match package evidence: " + name)
+    for platform, manifest, label in [("linux", linux_manifest, linux), ("windows", windows_manifest, windows)]:
+        expected = directory / (label + ".build-inputs.tar.gz")
+        with tarfile.open(expected, "r|gz") as archive:
+            first = archive.next()
+            require(first is not None and first.name == "build-inputs.json" and first.isfile()
+                    and 0 < first.size <= 16 * 1024 * 1024, "Missing build-input index: " + platform)
+            retained = json.load(archive.extractfile(first))
+        require(retained.get("kind") == "verified-build-inputs" and retained.get("schema") == 1,
+                "Invalid build-input index: " + platform)
+        if platform == "linux":
+            # The AppImage sidecar adds only the artifact digests after archival.
+            payload = {key: value for key, value in manifest.items() if key != "artifacts"}
+            embedded_hash = hashlib.sha256((json.dumps(payload, indent=2) + "\n").encode()).hexdigest()
+        else:
+            embedded_hash = inputs[windows + ".manifest.json"]["sha256"]
+        require(retained["files"].get("materials/package-manifest.json") == embedded_hash,
+                "Retained manifest does not describe the selected payload: " + platform)
+    with tarfile.open(directory / sources, "r:gz") as archive:
+        cmake = archive.extractfile(f"Transcribe-{version}/CMakeLists.txt")
+        require(archive.pax_headers.get("comment") == source and cmake is not None
+                and version_from_cmake(cmake.read().decode("utf-8")) == version,
+                "Application source archive does not match release version/commit")
+    check_run(read_json(directory / "linux-ci-artifact.json"), "Linux portable GUI", source)
+    check_run(read_json(directory / "windows-ci-artifact.json"), "CI", source)
+    check_run(validation["real_whisper_run"], "Real Whisper smoke", source)
+    native = validation["manual"]["windows_11_setup"]
+    require(native.get("sha256") == app[setup]["sha256"] and native.get("outcome") == "passed"
+            and bool(native.get("os_build")), "Missing exact-setup manual Windows 11 acceptance")
+    for platform in ("ubuntu-24.04", "debian-13"):
+        clean = validation["linux_clean"][platform]
+        require(clean.get("source") == source and clean.get("sha256") == app[linux]["sha256"]
+                and clean.get("input_sha256", {}).get("APPIMAGE_SHA256") == app[linux]["sha256"]
+                and clean.get("offline") is True and clean.get("real_smoke") is True,
+                "Missing exact AppImage offline real smoke: " + platform)
+    require(source_offer.get("source_archive_sha256") == inputs[sources]["sha256"]
+            and source_offer.get("build_inputs_sha256") == {
+                platform: inputs[label + ".build-inputs.tar.gz"]["sha256"]
+                for platform, label in [("linux", linux), ("windows", windows)]}
+            and source_offer.get("materials_reviewed") is True and source_offer.get("blocking_issues") == []
+            and bool(source_offer.get("review")), "Source offer not reviewed, has blockers, or describes other bytes")
+
+
+def index(records, expected):
+    require(isinstance(records, list) and all(isinstance(item, dict) and set(item) == {"name", "size", "sha256"}
+            and isinstance(item["name"], str) and type(item["size"]) is int and 0 < item["size"] < MAX_ASSET_SIZE
+            and sha(item["sha256"]) for item in records), "Invalid distribution entry")
+    result = {item["name"]: item for item in records}
+    require(len(result) == len(records) and sorted(result) == sorted(expected), "Unexpected distribution inventory")
     return result
+
+
+def verified_distribution(materials, version, source, application=None):
+    require(isinstance(source, str) and re.fullmatch(r"[a-f0-9]{40}", source), "Expected full application commit SHA")
+    actual_inputs = inventory(materials, version, "build-inputs")
+    distribution = read_json(materials / DISTRIBUTION)
+    require(distribution.get("schema") == 1 and distribution.get("source_offer") == source_url(version),
+            "Invalid distribution schema or source URL")
+    identity(distribution, version, source, DISTRIBUTION)
+    app = index(distribution["application_assets"], asset_names(version, "application"))
+    inputs = index(distribution["build_input_assets"], [name for name in asset_names(version, "build-inputs")
+                                                        if name != DISTRIBUTION])
+    require(inputs == {item["name"]: item for item in actual_inputs if item["name"] != DISTRIBUTION},
+            "Build-input asset digest or size mismatch")
+    if application is not None:
+        require(app == {item["name"]: item for item in inventory(application, version, "application")},
+                "Application asset digest or size mismatch")
+        _, windows, _, _ = names(version)
+        with zipfile.ZipFile(application / windows) as package:
+            require(package.read("Transcribe/package-manifest.json") == (materials / (windows + ".manifest.json")).read_bytes(),
+                    "ZIP embedded manifest does not match the retained manifest")
+    check_materials(materials, version, source, app, inputs)
+    return list(app.values()), actual_inputs
+
+
+def archive_application(project, version, source, output):
+    identity(validate_identity(project, release=True), version, source, "checked source tree")
+    with output.open("xb") as stream:
+        subprocess.run(["git", "-C", str(project), "archive", "--format=tar.gz",
+                        f"--prefix=Transcribe-{version}/", source], stdout=stream, check=True)
+
+
+def stage(args, project):
+    version, source = args.version, args.source
+    linux, windows, setup, sources = names(version)
+    require(not args.directory.exists() and not args.directory.is_symlink(), "Delivery directory already exists")
+    candidate = read_json(args.linux_candidate)
+    candidate_name = candidate.get("filename", "")
+    require(re.fullmatch(rf"Transcribe-{re.escape(version)}-linux-x86_64-release-{source[:12]}-run-[\w-]+\.AppImage",
+                         candidate_name) and candidate.get("source") == source,
+            "Unexpected Linux candidate filename or source")
+    linux_path = args.linux_candidate.parent / candidate_name
+    win_zip = args.windows_zip
+    require(re.fullmatch(rf"Transcribe-{re.escape(version)}-windows-x64-release-{source[:12]}-run-[a-f0-9]+\.zip",
+                         win_zip.name), "Unexpected Windows candidate filename")
+    win_setup = win_zip.with_name(win_zip.stem + "-setup.exe")
+    require(candidate.get("build_inputs_filename") == candidate_name + ".build-inputs.tar.gz",
+            "Unexpected Linux build-input filename")
+    with tempfile.TemporaryDirectory(prefix="transcribe-delivery-", dir=args.directory.parent) as temp:
+        delivery = Path(temp) / "delivery"
+        application = delivery / "application"
+        materials = delivery / "build-inputs"
+        application.mkdir(parents=True)
+        materials.mkdir()
+        copies = {linux: linux_path, windows: win_zip, setup: win_setup}
+        local_app = []
+        for name, path in copies.items():
+            require(not path.is_symlink() and path.is_file(), "Missing/unsafe candidate: " + str(path))
+            shutil.copyfile(path, application / name)
+            local_app.append(asset(application / name, name))
+        for name, suffix, path in [
+            (linux, ".json", linux_path), (windows, ".manifest.json", win_zip),
+            (windows, ".validation.json", win_zip), (setup, ".validation.json", win_setup),
+            (linux, ".build-inputs.tar.gz", linux_path), (windows, ".build-inputs.tar.gz", win_zip),
+        ]:
+            origin = path.with_name(path.name + suffix)
+            require(not origin.is_symlink() and origin.is_file(), "Missing/unsafe candidate evidence: " + str(origin))
+            shutil.copyfile(origin, materials / (name + suffix))
+        archive_application(project, version, source, materials / sources)
+        for name in EVIDENCE:
+            shutil.copyfile(args.evidence / name, materials / name)
+        validation_path = materials / "release-validation.json"
+        validation = read_json(validation_path)
+        validation["linux_clean"] = {distro: read_json(args.linux_candidate.parent / "clean-evidence" / distro / "validation.json")
+                                     for distro in ("ubuntu-24.04", "debian-13")}
+        validation_path.write_text(json.dumps(validation, indent=2) + "\n", encoding="utf-8")
+        local_inputs = [asset(materials / name, name) for name in asset_names(version, "build-inputs") if name != DISTRIBUTION]
+        require(candidate["sha256"] == next(item["sha256"] for item in local_app if item["name"] == linux)
+                and candidate["build_inputs_sha256"] == next(item["sha256"] for item in local_inputs
+                                                              if item["name"] == linux + ".build-inputs.tar.gz"),
+                "Linux candidate digest mismatch")
+        manifest = dict(schema=1, application_version=version, source=source, source_offer=source_url(version),
+                        application_assets=local_app, build_input_assets=local_inputs)
+        (materials / DISTRIBUTION).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        verified_distribution(materials, version, source, application)
+        delivery.rename(args.directory)
 
 
 def verify_github(local, release):
     remote = release["assets"]
     names = [item["name"] for item in remote]
-    if len(set(names)) != len(names) or sorted(names) != sorted(item["name"] for item in local):
-        raise ValueError("Uploaded GitHub asset set differs from local inventory")
+    require(len(set(names)) == len(names) and sorted(names) == sorted(item["name"] for item in local),
+            "Uploaded GitHub asset set differs from local inventory")
     indexed = {item["name"]: item for item in remote}
     for item in local:
         uploaded = indexed[item["name"]]
-        if uploaded.get("digest") != "sha256:" + item["sha256"] or uploaded.get("size") != item["size"]:
-            raise ValueError("Missing/mismatched GitHub digest or size: " + item["name"])
+        require(uploaded.get("digest") == "sha256:" + item["sha256"] and uploaded.get("size") == item["size"],
+                "Missing/mismatched GitHub digest or size: " + item["name"])
+
+
+def verify_release(local, remote, repository, version, source, public=False):
+    require(remote.get("tag_name") == "v" + version
+            and remote.get("url", "").startswith(f"https://api.github.com/repos/{repository}/releases/")
+            and remote.get("prerelease") is ("-" in version) and (not public or remote.get("draft") is False),
+            "Wrong GitHub repository, tag, publication state or version type")
+    body = (remote.get("body") or "").splitlines()
+    require(f"Application commit: `{source}`" in body, "Missing matching application source commit in release notes")
+    if repository == APPLICATION:
+        require(source_url(version) in (remote.get("body") or ""), "Missing version-specific source link in application release")
+    require(all(item.get("state") == "uploaded" for item in remote["assets"]), "Incomplete GitHub upload")
+    verify_github(local, remote)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["inventory", "names", "verify-github"])
+    parser.add_argument("command", choices=["stage", "inventory", "names", "verify-github", "verify-public-sources"])
     parser.add_argument("directory", type=Path)
     parser.add_argument("--version", required=True)
+    parser.add_argument("--set", choices=["legacy", "application", "build-inputs"], default="legacy", dest="kind")
+    parser.add_argument("--source", help="Exact 40-character application commit SHA")
+    parser.add_argument("--materials", type=Path, help="Matching build-inputs directory when checking application assets")
     parser.add_argument("--github-json", type=Path)
+    parser.add_argument("--linux-candidate", type=Path)
+    parser.add_argument("--windows-zip", type=Path)
+    parser.add_argument("--evidence", type=Path)
     args = parser.parse_args()
-    local = inventory(args.directory, args.version)
-    if args.command == "verify-github":
-        if args.github_json is None:
-            parser.error("verify-github requires --github-json")
-        verify_github(local, json.loads(args.github_json.read_text(encoding="utf-8")))
-        print("Every uploaded asset matches its local SHA-256 and size.")
-    elif args.command == "names":
-        print("\n".join(item["name"] for item in local))
-    else:
-        print(json.dumps(dict(schema=1, version=args.version, assets=local), indent=2))
+    try:
+        if args.command == "stage":
+            if not all([args.linux_candidate, args.windows_zip, args.evidence, args.source]):
+                parser.error("stage requires --linux-candidate, --windows-zip, --evidence and --source")
+            require(re.fullmatch(r"[a-f0-9]{40}", args.source), "Expected full application commit SHA")
+            stage(args, Path(__file__).resolve().parents[1])
+            print("Staged both verified release sets; nothing uploaded.")
+            return
+        if args.command == "verify-public-sources":
+            application, materials = args.directory / "application", args.directory / "build-inputs"
+            _, local = verified_distribution(materials, args.version, args.source, application)
+            url = f"https://api.github.com/repos/{MATERIALS}/releases/tags/v{args.version}"
+            request = Request(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "Transcribe-release"})
+            with urlopen(request, timeout=30) as response:
+                verify_release(local, json.load(response), MATERIALS, args.version, args.source, public=True)
+            print("Matching source materials are publicly listed with verified digests; nothing uploaded.")
+            return
+        if args.kind == "legacy":
+            local = inventory(args.directory, args.version)
+        elif args.kind == "application":
+            if not args.materials:
+                parser.error("--set application requires --materials")
+            local, _ = verified_distribution(args.materials, args.version, args.source, args.directory)
+        else:
+            _, local = verified_distribution(args.directory, args.version, args.source)
+        if args.command == "verify-github":
+            if not args.github_json:
+                parser.error("verify-github requires --github-json")
+            remote = read_json(args.github_json)
+            if args.kind == "legacy":
+                verify_github(local, remote)
+            else:
+                verify_release(local, remote, APPLICATION if args.kind == "application" else MATERIALS, args.version, args.source)
+            print("Every uploaded asset matches its local SHA-256 and size.")
+        elif args.command == "names":
+            print("\n".join(sorted(item["name"] for item in local)))
+        else:
+            record = dict(schema=1, version=args.version, assets=local)
+            if args.kind != "legacy":
+                record.update(source=args.source, set=args.kind)
+            print(json.dumps(record, indent=2))
+    except (ValueError, KeyError, TypeError, OSError, tarfile.TarError, zipfile.BadZipFile, subprocess.CalledProcessError) as error:
+        parser.exit(1, f"{error}\n")
 
 
 if __name__ == "__main__":

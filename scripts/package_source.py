@@ -34,7 +34,10 @@ def source_identity(project):
 
 
 def application_version(project):
-    text = (project / "CMakeLists.txt").read_text(encoding="utf-8")
+    return version_from_cmake((project / "CMakeLists.txt").read_text(encoding="utf-8"))
+
+
+def version_from_cmake(text):
     match = re.search(r"project\(transcribe VERSION (\d+\.\d+\.\d+)\b", text)
     if not match:
         raise ValueError("Cannot determine application version")

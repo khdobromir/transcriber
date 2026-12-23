@@ -88,6 +88,10 @@ libidn2 2.3.7 with its included libunistring sources for rebuilding/relinking
 the curl wrapper, and the matching Readline source RPM. Original standalone
 notices remain in licenses/yt-dlp-embedded-notices.
 
+For released AppImages, `SOURCE-MATERIALS.txt` gives a direct link to the
+matching build-inputs release and application commit. See the matching source
+tree's `docs/build/distribution-audit.md` for replacement and relinking details.
+
 ## Material Color Utilities
 
 The GUI embeds the C++ Material Color Utilities library (Apache-2.0), revision
