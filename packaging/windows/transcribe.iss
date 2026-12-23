@@ -28,7 +28,7 @@ ArchitecturesInstallIn64BitMode=x64os
 MinVersion=10.0.20348
 SetupMutex={#AppId}.Setup
 UninstallLogMode=append
-CreateUninstallRegKey=HasCompletePayload
+CreateUninstallRegKey=CheckCompletePayload
 CloseApplications=yes
 RestartApplications=no
 RedirectionGuard=yes
@@ -79,14 +79,18 @@ Source: "{#PayloadList}"; DestName: "payload-files.txt"; Flags: dontcopy
 Source: "{#Payload}\*"; DestDir: "{code:PayloadDir}"; Excludes: ".transcribe-bundle"; Flags: ignoreversion recursesubdirs
 ; Inno's wildcard scan skips files with the Hidden attribute. This required
 ; marker must be present even on hosts that treat dot names as hidden.
+#ifdef LifecycleFixture
+Source: "{#Payload}\bin\tools\.transcribe-bundle"; DestDir: "{code:PayloadDir}\bin\tools"; Flags: ignoreversion; Check: FixtureIncludesMarker
+#else
 Source: "{#Payload}\bin\tools\.transcribe-bundle"; DestDir: "{code:PayloadDir}\bin\tools"; Flags: ignoreversion
+#endif
 #ifdef LifecycleFixture
 Source: "{#Payload}\package-manifest.json"; DestDir: "{code:PayloadDir}"; DestName: "fixture.json"; Flags: ignoreversion; AfterInstall: FixtureCancel
 Source: "{tmp}\transcribe-intentionally-missing-fixture.bin"; DestDir: "{code:PayloadDir}"; Flags: external; ExternalSize: 1; Check: FixtureFails
 #endif
 
 [Run]
-Filename: "{code:PayloadDir}\bin\transcribe-gui.exe"; WorkingDir: "{code:PayloadDir}\bin"; Description: "{cm:RunTranscribe}"; Flags: postinstall nowait skipifsilent; Check: HasCompletePayload
+Filename: "{code:PayloadDir}\bin\transcribe-gui.exe"; WorkingDir: "{code:PayloadDir}\bin"; Description: "{cm:RunTranscribe}"; Flags: postinstall nowait skipifsilent
 
 [Code]
 const
@@ -96,7 +100,6 @@ const
 
 var
   Slot, PreviousDir, PreviousVersion, PreviousIcon: String;
-  CompletePayload, CancellingIncomplete: Boolean;
 
 function MoveFileEx(Existing, NewName: String; Flags: Cardinal): Boolean;
   external 'MoveFileExW@kernel32.dll stdcall';
@@ -360,58 +363,36 @@ begin
   end else if not Installing then RegDeleteKeyIfEmpty(HKCU, IntegrationKey);
 end;
 
-procedure CheckCompletePayload;
+function CheckCompletePayload: Boolean;
 var
   Files: TArrayOfString;
   I: Integer;
 begin
-  try
-    ExtractTemporaryFile('payload-files.txt');
-  except
-    Log(GetExceptionMessage);
-  end;
+  { Inno 6.7.3 evaluates CreateUninstallRegKey inside PerformInstall, before
+    RegisterUninstallInfo/Save/Clear. EvalDirectiveCheck propagates a fatal
+    error (unlike NeedRestart and AfterInstall), so Inno rolls back. }
+  ExtractTemporaryFile('payload-files.txt');
   if LoadStringsFromFile(ExpandConstant('{tmp}\payload-files.txt'), Files) then begin
     I := 0;
     while (I < GetArrayLength(Files)) and FileExists(AddBackslash(PayloadDir('')) + Files[I]) do
       I := I + 1;
-    CompletePayload := (I > 0) and (I = GetArrayLength(Files));
-    if CompletePayload then exit;
+    Result := (I > 0) and (I = GetArrayLength(Files));
+    if Result then exit;
     if I < GetArrayLength(Files) then Log('Missing application file: ' + Files[I]);
   end;
-  Log('Incomplete application payload; cancelling before saving uninstall data.');
-  SuppressibleMsgBox(CustomMessage('IncompletePayload'), mbError, MB_OK, IDOK);
-  CancellingIncomplete := True;
-  WizardForm.Close;
+  RaiseException(CustomMessage('IncompletePayload'));
 end;
 
-function NeedRestart: Boolean;
-begin
-  Result := False;
-  CheckCompletePayload;
-end;
-
-function HasCompletePayload: Boolean;
-begin
-  Result := CompletePayload;
-end;
-
-function GetCustomSetupExitCode: Integer;
-begin
-  Result := 0;
-  if not CompletePayload then Result := 4;
-end;
-
+#ifdef LifecycleFixture
 procedure CancelButtonClick(Page: Integer; var Cancel, Confirm: Boolean);
 begin
-  if (Page = wpInstalling) and not CompletePayload and CancellingIncomplete then Confirm := False;
-#ifdef LifecycleFixture
   if ExpandConstant('{param:fixture|}') = 'cancel' then Confirm := False;
-#endif
 end;
+#endif
 
 procedure CurStepChanged(Step: TSetupStep);
 begin
-  if (Step = ssPostInstall) and CompletePayload then UpdateIntegrations(True);
+  if Step = ssPostInstall then UpdateIntegrations(True);
 end;
 
 procedure CurUninstallStepChanged(Step: TUninstallStep);
@@ -423,6 +404,11 @@ end;
 procedure FixtureCancel;
 begin
   if ExpandConstant('{param:fixture|}') = 'cancel' then WizardForm.Close;
+end;
+
+function FixtureIncludesMarker: Boolean;
+begin
+  Result := ExpandConstant('{param:fixture|}') <> 'incomplete';
 end;
 
 function FixtureFails: Boolean;

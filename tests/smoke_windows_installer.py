@@ -110,11 +110,27 @@ def main():
                         f"/DAppVersion={value}", f"/DNumericVersion={value.split('-')[0]}",
                         "/DLifecycleFixture", script], check=True, timeout=120)
 
+    modes = [("silent", True, ()), ("verysilent", False, ()), ("nocancel", False, ("/NOCANCEL",))]
+
+    def reject_incomplete(label, directory, visible, options):
+        run_setup(root / "negative.exe", label, directory, ("/fixture=incomplete", *options),
+                  expected=4, visible=visible)
+        log = (root / f"{label}.log").read_text(encoding="utf-8-sig")
+        require("Missing application file: bin\\tools\\.transcribe-bundle" in log and "Rolling back changes" in log,
+                "Expected post-extraction completeness check and rollback")
+
     # Seed a representatively expandable Path under the disposable account, not the machine.
     baseline = (original_path or ("", winreg.REG_EXPAND_SZ))[0] + r";%SystemRoot%\example;"
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, ENVIRONMENT) as handle:
         winreg.SetValueEx(handle, "Path", 0, winreg.REG_EXPAND_SZ, baseline)
     try:
+        for label, visible, options in modes:
+            rejected = root / f"incomplete-{label}"
+            reject_incomplete(f"first-{label}", rejected, visible, options)
+            require(not rejected.exists() and not key_exists(UNINSTALL) and not key_exists(INTEGRATION)
+                    and not start.exists() and not desktop.exists()
+                    and registry_value(ENVIRONMENT, "Path") == (baseline, winreg.REG_EXPAND_SZ),
+                    "Incomplete first installation left files or integrations")
         run_setup(args.setup, "default", options=("/LANG=en",))
         fresh = installed_root(default, version)
         require((fresh / "package-manifest.json").read_bytes() == manifest_bytes, "Default payload differs from ZIP")
@@ -154,6 +170,12 @@ def main():
                     f"{outcome}: failed upgrade changed active version or left a staged payload")
             require(digest(start) == start_hash and digest(desktop) == desktop_hash and
                     registry_value(ENVIRONMENT, "Path") == old_path, f"{outcome}: integrations changed")
+        for label, visible, options in modes:
+            reject_incomplete(f"upgrade-{label}", custom, visible, options)
+            require(installed_root(custom, "0.0.0") == old and sorted(custom.glob("application-*")) == old_slots
+                    and digest(start) == start_hash and digest(desktop) == desktop_hash
+                    and registry_value(ENVIRONMENT, "Path") == old_path,
+                    f"{label}: incomplete upgrade changed active files or integrations")
         # Simulate a still-open previous file without asking Restart Manager to
         # shut down the test harness that holds its handle.
         kernel.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,

@@ -50,7 +50,8 @@ the active installed `bin`, not to an extracted ZIP.
 Close the app and its CLI tasks before updating. Setup uses Restart Manager
 without forced termination to offer to close running installed components. Do not
 choose to skip a file after a disk or permission error: setup checks completeness
-before activating a payload. New files go to a private, unique slot in the same
+after extraction and before saving uninstall data or activating a payload, even
+in unattended mode with cancellation disabled. New files go to a private, unique slot in the same
 installation directory. Until extraction finishes, the last working payload is
 unchanged; cancellation and ordinary extraction failures roll back the new slot.
 Previously committed slots remain until uninstall so a locked previous binary or
@@ -77,7 +78,8 @@ Start-Process -FilePath '<registered uninstaller path>' -Wait -PassThru -Argumen
 ```
 
 For automation, check the process exit code and resulting Installed Apps entry;
-exit 0 indicates Inno completed, 5 indicates cancellation/rollback during install,
+exit 0 indicates Inno completed, 4 indicates a fatal installation error (including
+an incomplete payload), 5 indicates cancellation/rollback during install,
 and 7 means prepare-to-install refused (for example a downgrade or nonempty
 folder). See [Inno exit codes](https://jrsoftware.org/ishelp/topic_setupexitcodes.htm).
 
