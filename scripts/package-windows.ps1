@@ -201,7 +201,7 @@ $GraphicsExtras = @(Get-ChildItem $Bin -File | Where-Object {
 if ($GraphicsExtras.Count) { throw 'Unexpected Direct3D deployment; review provenance and redistribution before packaging.' }
 # Do not ship an unnecessary, additional redistributable installer even when
 # windeployqt finds one (for example in a Visual Studio developer shell).
-$RedistributableSetup = @(Get-ChildItem $Bin -File | Where-Object { $_.Name -match '^vc_?redist[-_].*\.exe$' })
+$RedistributableSetup = @(Get-ChildItem $Bin -File | Where-Object { $_.Name -match '^vc_?redist[._-].*\.exe$' })
 if ($RedistributableSetup.Count) { $RedistributableSetup | Remove-Item }
 @'
 Unmodified app-local MSVC CRT DLLs are Microsoft redistributable code.

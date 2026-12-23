@@ -58,6 +58,15 @@ class ArchiveTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "portable bundle marker"):
             extract_verified(archive, destination, "a" * 40)
 
+    def test_manifest_cannot_approve_an_extra_redistributable_installer(self):
+        def mutation(files, manifest):
+            name = "bin/vc_redist.x64.exe"
+            files[name] = b"not needed with app-local CRT"
+            manifest["files"].append(dict(path=name, sha256=hashlib.sha256(files[name]).hexdigest()))
+        archive, destination = self.fixture(mutation)
+        with self.assertRaisesRegex(ValueError, "redistributable installer"):
+            extract_verified(archive, destination, "a" * 40)
+
 
 if __name__ == "__main__":
     unittest.main()

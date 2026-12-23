@@ -46,6 +46,8 @@ def verify_payload(root, expected_source):
             raise ValueError("Package file checksum mismatch: " + entry["path"])
     actual = {path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_file()}
     actual.discard("package-manifest.json")
+    if any(re.fullmatch(r"vc_?redist[._-].*\.exe", PurePosixPath(path).name, re.IGNORECASE) for path in actual):
+        raise ValueError("Unexpected MSVC redistributable installer in app-local payload")
     if claimed != actual:
         raise ValueError("Package manifest does not cover every file")
     if not (root / "bin/tools/.transcribe-bundle").is_file():
