@@ -132,8 +132,6 @@ def source_records(lock, binaries, qt_version):
 
 
 
-# PAX records can be much larger than an ordinary TAR header. Bound them too,
-# before tarfile reads their contents; payload files are streamed separately.
 MAX_INDEX_SIZE = 16 * 1024 * 1024
 
 
@@ -146,20 +144,11 @@ class InputTarInfo(tarfile.TarInfo):
             raise
         except tarfile.HeaderError as error:
             raise ValueError("Invalid build-input TAR header") from error
-        if entry.type not in {tarfile.REGTYPE, tarfile.AREGTYPE, tarfile.XHDTYPE} or entry.sparse is not None:
+        # Our flat USTAR archive never needs extension records, which could
+        # ask tarfile to allocate unbounded PAX/long-name or sparse metadata.
+        if entry.type not in {tarfile.REGTYPE, tarfile.AREGTYPE} or entry.sparse is not None:
             raise ValueError("Unsupported build-input member type: " + entry.name)
-        if entry.type == tarfile.XHDTYPE and entry.size > 64 * 1024:
-            raise ValueError("Oversized build-input TAR metadata")
         return entry
-
-    def _proc_pax(self, archive):
-        if getattr(archive, "reading_input_pax", False):
-            raise ValueError("Nested build-input TAR metadata")
-        archive.reading_input_pax = True
-        try:
-            return super()._proc_pax(archive)
-        finally:
-            archive.reading_input_pax = False
 
 
 def unique_object(items):
@@ -170,7 +159,8 @@ def unique_object(items):
 
 
 def valid_filename(name):
-    return isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.+~_-]*", name) is not None and not name.endswith(".")
+    return (isinstance(name, str) and len(name) <= 100 and not name.endswith(".")
+            and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.+~_-]*", name) is not None)
 
 
 def valid_checksum(value):
@@ -233,9 +223,13 @@ def verify_archive(path, json_materials=()):
         if remaining:
             raise ValueError("Missing build-input members: " + ", ".join(sorted(remaining)))
         # Read through gzip's trailer; a second TAR hidden after EOF is not allowed.
+        padding = 0
         for block in iter(lambda: archive.fileobj.read(1024 * 1024), b""):
+            padding += len(block)
             if block.strip(b"\0"):
                 raise ValueError("Unexpected data after build-input TAR members")
+        if padding < 512 or padding % 512:
+            raise ValueError("Missing or invalid build-input TAR end marker")
     return index, metadata
 
 def archive_inputs(records, cache, destination, materials=()):
@@ -261,7 +255,7 @@ def archive_inputs(records, cache, destination, materials=()):
         hashes[name] = digest(path)
     metadata = json.dumps(dict(schema=1, kind="verified-build-inputs", corresponding_sources_complete=False,
                                downloads=records, files=hashes), indent=2).encode()
-    with destination.open("xb") as output, tarfile.open(fileobj=output, mode="w:gz") as archive:
+    with destination.open("xb") as output, tarfile.open(fileobj=output, mode="w:gz", format=tarfile.USTAR_FORMAT) as archive:
         entry = tarfile.TarInfo("build-inputs.json"); entry.size = len(metadata)
         archive.addfile(entry, io.BytesIO(metadata))
         def public_owner(entry):
