@@ -49,7 +49,8 @@ Stable release: [v0.5.0](https://github.com/khdobromir/transcriber/releases/tag/
 | [Windows ZIP](https://github.com/khdobromir/transcriber/releases/download/v0.5.0/Transcribe-0.5.0-windows-x64.zip) | Windows 11 x64 | Extract the whole ZIP and run `bin\transcribe-gui.exe` |
 
 The upcoming release adds a per-user Windows installer alongside the portable ZIP.
-It is not part of v0.5.0. See the [installer guide](docs/build/windows.md#installation-and-upgrades)
+It is not part of v0.5.0. Setup refuses unrelated or inaccessible installation
+folders. See the [installer guide](docs/build/windows.md#installation-and-upgrades)
 and the [corresponding-source repository](https://github.com/khdobromir/transcriber-build-inputs).
 
 Qt, CPU Whisper, FFmpeg and standalone yt-dlp are bundled; no separate Python,

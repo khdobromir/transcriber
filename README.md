@@ -48,7 +48,8 @@
 | [Windows ZIP](https://github.com/khdobromir/transcriber/releases/download/v0.5.0/Transcribe-0.5.0-windows-x64.zip) | Windows 11 x64 | Распаковать весь ZIP и запустить `bin\transcribe-gui.exe` |
 
 В следующем релизе к переносному ZIP добавится установщик Windows для текущего
-пользователя. В v0.5.0 его ещё нет. См. [инструкции для установщика](docs/build/windows.md#installation-and-upgrades)
+пользователя. В v0.5.0 его ещё нет. Установщик не записывает файлы в посторонние
+или недоступные папки установки. См. [инструкции для установщика](docs/build/windows.md#installation-and-upgrades)
 и [репозиторий соответствующих исходников](https://github.com/khdobromir/transcriber-build-inputs).
 
 Qt, CPU Whisper, FFmpeg и standalone yt-dlp включены в пакеты; отдельные Python,
