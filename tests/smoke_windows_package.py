@@ -5,7 +5,7 @@ from pathlib import Path
 import json
 import ctypes
 import xml.etree.ElementTree as ET
-from package_archive import extract_verified, digest
+from package_archive import extract_verified, verify_payload, digest
 from pe_policy import dependent_load_flags
 from check_ytdlp_plugins import check as check_plugins
 import subprocess
@@ -68,6 +68,7 @@ def verify_executable_manifest(executable):
 parser = argparse.ArgumentParser()
 parser.add_argument("archive", type=Path)
 parser.add_argument("source")
+parser.add_argument("--installed", type=Path, help="Verify and smoke an exact installed payload tree")
 parser.add_argument("--real-gui", type=Path)
 parser.add_argument("--workspace", type=Path)
 parser.add_argument("--backend-probe", required=True, type=Path)
@@ -78,7 +79,11 @@ expected_source = args.source
 with tempfile.TemporaryDirectory(prefix="transcribe-package-smoke-") as temporary:
     root = Path(temporary) / "Проверка 😀"
     root.mkdir()
-    package, manifest = extract_verified(archive, root, expected_source)
+    if args.installed:
+        package = args.installed.resolve()
+        manifest = verify_payload(package, expected_source)
+    else:
+        package, manifest = extract_verified(archive, root, expected_source)
     copied = package / "bin"
     if not (copied / "tools/.transcribe-bundle").is_file():
         raise RuntimeError("Windows ZIP must declare strict portable mode")
@@ -186,7 +191,11 @@ with tempfile.TemporaryDirectory(prefix="transcribe-package-smoke-") as temporar
                        env=real_environment, cwd=root, check=True, timeout=360)
     if marker.exists():
         raise RuntimeError("Packaged GUI/CLI loaded an untrusted backend")
-evidence = {"source": expected_source, "dirty": manifest["dirty"], "zip_sha256": digest(archive), "verified_files": len(manifest["files"]),
+if args.installed:
+    print("Installed payload smoke passed: hashes, bundled tools, Unicode paths, and native Qt/QML")
+    sys.exit(0)
+evidence = {"source": expected_source, "dirty": manifest["dirty"],
+            "application_version": manifest["application_version"], "zip_sha256": digest(archive), "verified_files": len(manifest["files"]),
             "checks": ["final ZIP extraction and every file SHA-256", "app-local CRT in bin and tools", "embedded manifests, DPI and asInvoker", "CLI and GUI icon groups/images match source ICO", "minimal PATH",
                        "bundled tools and Whisper Unicode input preflight", "native backend probe positive control and cwd/env rejection", "Unicode paths and different cwd", "deployed native Windows Qt/QML startup"],
             "downloader_plugin_isolation": plugin_evidence,

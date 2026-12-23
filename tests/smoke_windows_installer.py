@@ -1,0 +1,199 @@
+"""Exercise the candidate setup on a disposable native Windows user profile only."""
+import argparse
+import ctypes
+from ctypes import wintypes
+import json
+from pathlib import Path
+import subprocess
+import sys
+import winreg
+import zipfile
+
+from package_archive import digest, verify_payload
+
+APP_ID = "31cf078e-25eb-490a-b21b-6e06896b905b"
+UNINSTALL = rf"Software\Microsoft\Windows\CurrentVersion\Uninstall\{APP_ID}_is1"
+INTEGRATION = rf"Software\Transcribe\{APP_ID}"
+ENVIRONMENT = "Environment"
+SILENT = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]
+
+
+def require(condition, reason):
+    if not condition:
+        raise RuntimeError(reason)
+
+
+def registry_value(key, name):
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as handle:
+            return winreg.QueryValueEx(handle, name)
+    except FileNotFoundError:
+        return None
+
+
+def key_exists(key):
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key):
+            return True
+    except FileNotFoundError:
+        return False
+
+
+def folder(csidl):
+    value = ctypes.create_unicode_buffer(260)
+    if ctypes.windll.shell32.SHGetFolderPathW(None, csidl, None, 0, value):
+        raise RuntimeError(f"Cannot find shell folder {csidl}")
+    return Path(value.value)
+
+
+def installed_root(destination, version):
+    require(registry_value(UNINSTALL, "DisplayVersion")[0] == version, "Wrong Installed Apps version")
+    require(Path(registry_value(UNINSTALL, "InstallLocation")[0]) == destination, "Wrong registered path")
+    gui = Path(registry_value(UNINSTALL, "DisplayIcon")[0])
+    require(gui.is_file() and gui.parents[2] == destination, "Missing installed GUI in a private slot")
+    return gui.parents[1]
+
+
+def uninstall(destination, log):
+    entry = registry_value(UNINSTALL, "UninstallString")
+    if not entry:
+        return
+    executable = Path(entry[0].strip('"'))
+    require(executable.parent == destination and executable.is_file(), "Unexpected uninstaller; refusing to run it")
+    subprocess.run([executable, *SILENT, f"/LOG={log}"], check=True, timeout=180)
+    require(not key_exists(UNINSTALL), "Uninstall entry survived")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for arg in ("setup", "archive", "iscc", "workspace", "backend-probe", "backend-dependency"):
+        parser.add_argument(arg.replace("-", "_"), type=Path)
+    parser.add_argument("source")
+    args = parser.parse_args()
+    root = args.workspace.resolve()
+    root.mkdir(exist_ok=False)
+    custom = root / "Проверка 😀 custom"
+    default = folder(28) / "Programs" / "Transcribe"
+    start = folder(2) / "Transcribe.lnk"
+    desktop = folder(16) / "Transcribe.lnk"
+    require(not any(p.exists() for p in (default, start, desktop)) and
+            not any(key_exists(k) for k in (UNINSTALL, INTEGRATION)),
+            "Installer test requires a disposable profile without an existing Transcribe installation or shortcuts")
+    original_path = registry_value(ENVIRONMENT, "Path")
+    before_setup = digest(args.setup)
+    with zipfile.ZipFile(args.archive) as z:
+        manifest_bytes = z.read("Transcribe/package-manifest.json")
+    version = json.loads(manifest_bytes.decode("utf-8-sig"))["application_version"]
+
+    def run_setup(exe, label, directory=None, options=(), expected=0, visible=False):
+        extra = [] if directory is None else [f"/DIR={directory}"]
+        mode = ["/SILENT", *SILENT[1:]] if visible else SILENT
+        run = subprocess.run([exe, *mode, f"/LOG={root / (label + '.log')}", *extra, *options], timeout=240)
+        require(run.returncode == expected, f"{label}: expected exit {expected}, got {run.returncode}")
+
+    fixture = root / "fixture"
+    (fixture / "bin").mkdir(parents=True)
+    (fixture / "bin/transcribe-gui.exe").write_bytes(b"controlled previous version fixture\n")
+    (fixture / "package-manifest.json").write_bytes(b"{}\n")
+    payload_list = root / "payload-files.txt"
+    payload_list.write_text("bin\\transcribe-gui.exe\npackage-manifest.json\n", encoding="utf-8-sig")
+    script = Path(__file__).resolve().parents[1] / "packaging/windows/transcribe.iss"
+    for name, value in [("previous", "0.0.0"), ("negative", version)]:
+        subprocess.run([args.iscc, "/Qp", f"/O{root}", f"/DOutputName={name}", f"/DPayload={fixture}", f"/DPayloadList={payload_list}",
+                        f"/DAppVersion={value}", f"/DNumericVersion={value.split('-')[0]}",
+                        "/DLifecycleFixture", script], check=True, timeout=120)
+
+    # Seed a representatively expandable Path under the disposable account, not the machine.
+    baseline = (original_path or ("", winreg.REG_EXPAND_SZ))[0] + r";%SystemRoot%\example;"
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, ENVIRONMENT) as handle:
+        winreg.SetValueEx(handle, "Path", 0, winreg.REG_EXPAND_SZ, baseline)
+    try:
+        run_setup(args.setup, "default", options=("/LANG=en",))
+        fresh = installed_root(default, version)
+        require((fresh / "package-manifest.json").read_bytes() == manifest_bytes, "Default payload differs from ZIP")
+        verify_payload(fresh, args.source)
+        require(start.is_file() and not desktop.exists(), "Default shortcut tasks are wrong")
+        uninstall(default, root / "uninstall-default.log")
+        require(not start.exists() and not fresh.exists(), "Default uninstall left owned files")
+
+        portable = root / "Portable"
+        (portable / "bin").mkdir(parents=True)
+        marker = portable / "bin/transcribe-gui.exe"
+        marker.write_bytes(b"do not overwrite")
+        run_setup(args.setup, "refuse-portable", portable, expected=7)
+        require(not key_exists(UNINSTALL) and marker.read_bytes() == b"do not overwrite", "Portable copy changed")
+        run_setup(root / "previous.exe", "previous", custom, ("/LANG=ru", "/TASKS=userpath,desktopicon"))
+        old = installed_root(custom, "0.0.0")
+        start_hash, desktop_hash = digest(start), digest(desktop)
+        old_slots = sorted(custom.glob("application-*"))
+        old_path = (f"{baseline};{old / 'bin'}", winreg.REG_EXPAND_SZ)
+        require(registry_value(ENVIRONMENT, "Path") == old_path, "Previous PATH integration is wrong")
+        sentinels = [custom / "unrelated.txt", old / "user-file.txt", root / "user-data/Transcriptions/result.txt",
+                     root / "user-data/settings.ini", root / "user-data/models/model.placeholder",
+                     root / "user-data/history.json"]
+        for path in sentinels:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"keep my data")
+        for outcome in ("cancel", "fail"):
+            run_setup(root / "negative.exe", outcome, custom, (f"/fixture={outcome}",), expected=5,
+                      visible=outcome == "cancel")
+            log = (root / f"{outcome}.log").read_text(encoding="utf-8-sig")
+            require("Rolling back changes" in log, f"{outcome}: no Inno rollback")
+            if outcome == "fail":
+                require("transcribe-intentionally-missing-fixture.bin" in log, "Expected write failure path not exercised")
+            require(installed_root(custom, "0.0.0") == old and sorted(custom.glob("application-*")) == old_slots,
+                    f"{outcome}: failed upgrade changed active version or left a staged payload")
+            require(digest(start) == start_hash and digest(desktop) == desktop_hash and
+                    registry_value(ENVIRONMENT, "Path") == old_path, f"{outcome}: integrations changed")
+        # Simulate a still-open previous file without asking Restart Manager to
+        # shut down the test harness that holds its handle.
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+                                       wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+        kernel.CreateFileW.restype = wintypes.HANDLE
+        kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+        locked_path = old / "bin/transcribe-gui.exe"
+        old_digest = digest(locked_path)
+        handle = kernel.CreateFileW(str(locked_path), 0x80000000, 0, None, 3, 0, None)
+        if handle == ctypes.c_void_p(-1).value:
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            run_setup(args.setup, "upgrade", custom, ("/LANG=ru", "/TASKS=userpath", "/NOCLOSEAPPLICATIONS"))
+        finally:
+            kernel.CloseHandle(handle)
+        require(digest(locked_path) == old_digest, "Upgrade altered the previous locked file")
+        current = installed_root(custom, version)
+        require(old != current and (current / "package-manifest.json").read_bytes() == manifest_bytes,
+                "Upgrade did not install exactly the ZIP payload in a new slot")
+        require(digest(start) != start_hash and not desktop.exists(), "Upgrade did not update shortcuts")
+        require(registry_value(ENVIRONMENT, "Path") == (f"{baseline};{current / 'bin'}", winreg.REG_EXPAND_SZ),
+                "Upgrade broke PATH or left an outdated entry")
+        run_setup(root / "previous.exe", "downgrade", custom, expected=7)
+        require(installed_root(custom, version) == current, "Downgrade changed active installation")
+        subprocess.run([sys.executable, Path(__file__).with_name("smoke_windows_package.py"), args.archive, args.source,
+                        "--installed", current, "--backend-probe", args.backend_probe,
+                        "--backend-dependency", args.backend_dependency], check=True, timeout=180)
+        uninstall(custom, root / "uninstall-custom.log")
+        require(not start.exists() and not desktop.exists() and not key_exists(INTEGRATION), "Uninstall left integration")
+        require(registry_value(ENVIRONMENT, "Path") == (baseline, winreg.REG_EXPAND_SZ), "Uninstall did not restore PATH")
+        require(not current.exists() and not (old / "bin/transcribe-gui.exe").exists(), "Uninstall left owned payload")
+        require(all(p.read_bytes() == b"keep my data" for p in sentinels), "Uninstall removed or modified user data")
+        require(digest(args.setup) == before_setup, "Setup changed during testing")
+    finally:
+        try:
+            registered = registry_value(UNINSTALL, "InstallLocation")
+            if registered:
+                destination = Path(registered[0])
+                require(destination in (custom, default), "Refusing to clean an unexpected installation")
+                uninstall(destination, root / "cleanup.log")
+        finally:
+            with winreg.CreateKey(winreg.HKEY_CURRENT_USER, ENVIRONMENT) as handle:
+                if original_path is not None:
+                    winreg.SetValueEx(handle, "Path", 0, original_path[1], original_path[0])
+                else:
+                    winreg.DeleteValue(handle, "Path")
+    print("Installer lifecycle passed: default/custom Unicode paths, tasks, upgrade, failure/cancel, downgrade and uninstall")
+
+
+if __name__ == "__main__":
+    main()

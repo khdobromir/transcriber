@@ -1,4 +1,4 @@
-The application is MIT licensed. The ZIP includes separately executed tools and
+The application is MIT licensed. The installer and ZIP contain the same application payload: separately executed tools and
 dynamically linked libraries with their own licenses. Notices are in `licenses/`.
 `licenses/yt-dlp-embedded-notices` retains the standalone executable's original
 third-party license texts and distribution metadata, read without executing its
@@ -6,7 +6,7 @@ embedded Python code. `notices.json` records the binary hash and archive invento
 `licenses/FFmpeg-dependency-source-notices` retains original notices from a partial
 set of 91 FFmpeg dependency sources; `ffmpeg-source-provenance.json` binds them to
 the input archive hash, exact upstream build recipes and configure flags from the
-bundled tool. These sources are retained in the adjacent build-inputs archive.
+bundled tool. These sources are retained in the matching build-inputs archive (see `SOURCE-MATERIALS.txt`).
 Opus generated C/H inputs are bound to its pinned `autogen.sh` download hash;
 the retained source selection excludes upstream model checkpoints. Original
 Opus license texts remain in the parent Opus source notices.
@@ -35,7 +35,9 @@ for the source/notice coverage and rebuild limitations.
 | nlohmann/json | 3.12.0, vendored header | MIT; https://github.com/nlohmann/json/tree/v3.12.0 |
 | FFmpeg | BtbN autobuild-2026-10-01-13-06, shared lgpl variant 8.1 | FFmpeg core LGPL; dependency terms also apply; https://github.com/BtbN/FFmpeg-Builds/releases/tag/autobuild-2026-10-01-13-06 |
 | yt-dlp.exe | 2026.08.19 | The bundled executable includes GPLv3+ dependencies; https://github.com/yt-dlp/yt-dlp/tree/2026.08.19 |
-| MSVC runtime | From the build's Visual Studio redistributable SDK | Microsoft redistributable code; https://visualstudio.microsoft.com/license-terms/ |
+| MSVC CRT and D3D compiler | Unmodified x64 Visual Studio/Windows SDK redistributable files; versions and hashes in package manifest | See `licenses/Microsoft-redistributables.txt` |
+| Qt software renderer | Qt prebuilt `opengl32sw.dll` (Mesa 11.2.2, LLVM 3.6.2) | Original texts in `licenses/Qt-source-notices` and input archives |
+| Inno Setup | 6.7.3; installer/uninstaller only | `licenses/Inno-Setup.txt`; https://www.innosetup.com/ |
 
 `dependencies.json` pins downloadable binaries by SHA-256. whisper.cpp is built
 from pinned source with the project's Unicode patch. CPU backends are dispatched
@@ -43,7 +45,7 @@ at runtime; the package is built with `GGML_NATIVE=OFF`. No model weights are bu
 The Qt DLLs and FFmpeg shared libraries can be replaced by compatible builds.
 
 Packaging is a local build operation, separate from publication. Before publicly
-redistributing a binary ZIP, supply the corresponding source and build material
+redistributing a binary ZIP or installer, supply the corresponding source and build material
 for the actual Qt, FFmpeg (including its linked dependencies), and yt-dlp bundled
 components under their license terms. A link to this MIT project alone is not that
 source distribution. Preserve notices and verify the exact package on Windows.

@@ -5,17 +5,21 @@ param(
     [string]$Destination = "$PSScriptRoot\..\dist",
     [switch]$SkipTests,
     [switch]$RealSmoke,
+    [switch]$TestInstaller,
+    [string]$SignToolCommand,
     [switch]$Release
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $Project = (Resolve-Path "$PSScriptRoot\..").Path
 $QtRoot = (Resolve-Path $QtRoot).Path
+$Inno = Get-Content "$Project\packaging\windows\inno-setup.json" -Raw | ConvertFrom-Json
 $Lock = Get-Content "$Project\packaging\windows\dependencies.json" -Raw | ConvertFrom-Json
 $SourceLock = Get-Content "$Project\packaging\source-inputs.json" -Raw -Encoding utf8 | ConvertFrom-Json
 $SourceRecordsJson = & python "$Project\scripts\package_inputs.py" select-sources "$Project\packaging\source-inputs.json" "$Project\packaging\windows\dependencies.json"
 if ($LASTEXITCODE -ne 0) { throw 'Source input mappings do not match pinned binaries/SDK.' }
-$Sources = @(($SourceRecordsJson | ConvertFrom-Json).downloads)
+$WindowsSdk = $SourceLock.windows_sdk_dependencies
+$Sources = @(($SourceRecordsJson | ConvertFrom-Json).downloads) + @($WindowsSdk.downloads) + @($WindowsSdk.upstream_qt_binary)
 if (-not [Environment]::Is64BitProcess) { throw 'Run 64-bit PowerShell on Windows x64.' }
 if (-not (Test-Path "$QtRoot\bin\windeployqt.exe")) { throw 'QtRoot must be the MSVC x64 Qt SDK directory.' }
 $QtVersion = (& "$QtRoot\bin\qmake.exe" -query QT_VERSION).Trim()
@@ -92,6 +96,19 @@ function Get-SourceIdentity([string]$Expected = '') {
     return ($Result | ConvertFrom-Json)
 }
 $Identity = Get-SourceIdentity
+$Version = $Identity.application_version
+$SourceOffer = "https://github.com/khdobromir/transcriber-build-inputs/releases/tag/v$Version"
+$CompilerInstaller = Get-Verified $Inno.compiler
+$null = Get-Verified $Inno.source
+$InnoDirectory = Join-Path $Stage 'inno-compiler'
+# Upstream portable mode writes no normal install, associations or shortcuts.
+$InnoProcess = Start-Process -FilePath $CompilerInstaller -ArgumentList @(
+    '/PORTABLE=1', '/CURRENTUSER', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART',
+    ('/DIR="' + $InnoDirectory + '"')) -Wait -PassThru
+$ISCC = Join-Path $InnoDirectory 'ISCC.exe'
+if ($InnoProcess.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $ISCC -PathType Leaf)) {
+    throw "Cannot prepare the pinned Inno Setup compiler (exit $($InnoProcess.ExitCode))."
+}
 $IdentityFile = Join-Path $Stage 'source-identity.json'
 $Identity | ConvertTo-Json | Set-Content $IdentityFile -Encoding utf8
 $SdkSettings = Join-Path $Stage 'qt-sdk-build-settings.tar'
@@ -153,7 +170,7 @@ foreach ($Dependency in $Lock.downloads) {
 }
 foreach ($Source in $Sources) { $null = Get-Verified $Source }
 Invoke-Checked python @("$Project\scripts\package_notices.py", "$Project\packaging\source-inputs.json", $Stage,
-    "$Licenses\Qt-source-notices")
+    "$Licenses\Qt-source-notices", '--windows-bin', $Bin)
 Invoke-Checked python @("$Project\scripts\package_ffmpeg_sources.py", "$Project\packaging\source-inputs.json",
     "$Project\packaging\windows\dependencies.json", $Stage, $Licenses, "$Tools\ffmpeg.exe")
 if (-not $SkipTests) { Invoke-Checked "$Build\Release\test_split.exe" @("$Tools\ffmpeg.exe") }
@@ -166,11 +183,41 @@ if ($LASTEXITCODE -ne 0 -or -not $VisualStudio) { throw 'Cannot locate the Visua
 $CRT = @(Get-ChildItem "$VisualStudio\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -Directory |
     Sort-Object FullName -Descending | Select-Object -First 1)
 if ($CRT.Count -ne 1) { throw 'Cannot locate the x64 VC CRT DLLs for app-local deployment.' }
-Get-ChildItem -LiteralPath ($CRT[0].FullName) -Filter '*.dll' | Copy-Item -Destination $Bin -Force
-Get-ChildItem -LiteralPath ($CRT[0].FullName) -Filter '*.dll' | Copy-Item -Destination $Tools -Force
-'MSVC runtime DLLs are Microsoft redistributable code from the Visual Studio SDK. Redistribution terms: https://visualstudio.microsoft.com/license-terms/ . No Visual Studio installation is required to run this package.' |
-    Set-Content "$Licenses\MSVC-runtime.txt" -Encoding utf8
+$CRTFiles = @(Get-ChildItem -LiteralPath ($CRT[0].FullName) -Filter '*.dll')
+$CRTFiles | Copy-Item -Destination $Bin -Force
+$CRTFiles | Copy-Item -Destination $Tools -Force
+# Qt may otherwise take the D3D compiler from PATH or its SDK. Only distribute
+# the unmodified copy explicitly supplied for redistribution with the Windows SDK.
+$KitsRoot = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows Kits\Installed Roots' -Name KitsRoot10).KitsRoot10
+$D3D = Get-Item -LiteralPath (Join-Path $KitsRoot 'Redist\D3D\x64\d3dcompiler_47.dll')
+Copy-Item -LiteralPath $D3D.FullName -Destination "$Bin\D3Dcompiler_47.dll" -Force
+$GraphicsExtras = @(Get-ChildItem $Bin -File | Where-Object {
+    $_.Name -match '^(d3dcompiler_[0-9]+|dxcompiler|dxil)\.dll$' -and $_.Name -ne 'D3Dcompiler_47.dll'
+})
+if ($GraphicsExtras.Count) { throw 'Unexpected Direct3D deployment; review provenance and redistribution before packaging.' }
+# Do not ship an unnecessary, additional redistributable installer even when
+# windeployqt finds one (for example in a Visual Studio developer shell).
+$RedistributableSetup = @(Get-ChildItem $Bin -File | Where-Object { $_.Name -match '^vc_?redist[-_].*\.exe$' })
+if ($RedistributableSetup.Count) { $RedistributableSetup | Remove-Item }
+@'
+Unmodified app-local MSVC CRT DLLs are Microsoft redistributable code.
+Source: Visual Studio 2022 VC/Redist/MSVC/<version>/x64/Microsoft.VC*.CRT.
+Distributable list: https://learn.microsoft.com/en-us/visualstudio/releases/2022/redistribution
+Microsoft software license terms: https://visualstudio.microsoft.com/license-terms/
+D3Dcompiler_47.dll is the x64 Windows SDK Redist/D3D copy, not a system DLL copy.
+Windows SDK terms: https://developer.microsoft.com/windows/downloads/windows-sdk/
+No Visual Studio installation is required to run this package.
+'@ | Set-Content "$Licenses\Microsoft-redistributables.txt" -Encoding utf8
 Copy-Item "$Project\packaging\windows\README.txt" "$Bundle\README.txt"
+@"
+Corresponding sources and build materials for Transcribe $Version
+Application commit: $($Identity.source)
+$SourceOffer
+
+This version-specific offer is intended for published release binaries.
+Unpublished development packages may not have a public source release.
+See THIRD-PARTY.md and licenses/ for applicable terms and replacement rights.
+"@ | Set-Content "$Bundle\SOURCE-MATERIALS.txt" -Encoding utf8
 Copy-Item "$Project\packaging\windows\dependencies.json" "$Bundle\dependencies.json"
 Copy-Item "$Project\packaging\windows\THIRD-PARTY.md" "$Bundle\THIRD-PARTY.md"
 Copy-Item "$Project\scripts\patch-whisper-windows.py" "$Bundle\whisper-unicode-patch.py"
@@ -191,6 +238,11 @@ $Manifest = [ordered]@{
     source_fingerprint = $Identity.source_fingerprint; release = [bool]$Release
     toolchain = [ordered]@{ compiler = "MSVC $CompilerVersion"; cmake = (& cmake --version | Select-Object -First 1); python = (& python --version) }
     whisper = $Lock.whisper.revision; tested = (-not $SkipTests)
+    source_offer = $SourceOffer; installer_compiler = $Inno
+    d3d_compiler = [ordered]@{ filename = 'D3Dcompiler_47.dll'; sdk_path = 'Redist/D3D/x64'; version = $D3D.VersionInfo.FileVersion }
+    msvc_crt = @($CRTFiles | ForEach-Object {
+        [ordered]@{ filename = $_.Name; version = $_.VersionInfo.FileVersion }
+    })
     downloads = $Lock.downloads; source_inputs = $SourceLock; files = @()
 }
 $Manifest.files = @(Get-ChildItem $Bundle -Recurse -File | ForEach-Object {
@@ -198,8 +250,21 @@ $Manifest.files = @(Get-ChildItem $Bundle -Recurse -File | ForEach-Object {
 })
 $Manifest | ConvertTo-Json -Depth 8 | Set-Content "$Bundle\package-manifest.json" -Encoding utf8
 $Mode = if ($Release) { 'release' } else { 'diagnostic' }
-$Name = 'Transcribe-' + $Identity.application_version + '-windows-x64-' + $Mode + '-' + $Identity.source.Substring(0, 12) + '-' + (Split-Path $Stage -Leaf) + '.zip'
-$Zip = Join-Path $Stage $Name
+$Stem = 'Transcribe-' + $Version + '-windows-x64-' + $Mode + '-' + $Identity.source.Substring(0, 12) + '-' + (Split-Path $Stage -Leaf)
+$Zip = Join-Path $Stage ($Stem + '.zip')
+$Setup = Join-Path $Stage ($Stem + '-setup.exe')
+$PayloadList = Join-Path $Stage 'payload-files.txt'
+@($Manifest.files | ForEach-Object { $_.path.Replace('/', '\') }) + 'package-manifest.json' |
+    Set-Content -LiteralPath $PayloadList -Encoding utf8BOM
+$SetupScript = "$Project\packaging\windows\transcribe.iss"
+$InnoArguments = @('/Qp', "/O$Stage", "/DOutputName=$Stem-setup", "/DPayload=$Bundle", "/DPayloadList=$PayloadList", "/DAppVersion=$Version",
+    ('/DNumericVersion=' + ($Version -split '-')[0]))
+if ($SignToolCommand) {
+    $SigningCache = Join-Path $Stage 'signed-uninstaller'
+    New-Item -ItemType Directory -Path $SigningCache | Out-Null
+    $InnoArguments += @('/DSignWith=release', "/DSignedUninstallerCache=$SigningCache", "/Srelease=$SignToolCommand")
+}
+Invoke-Checked $ISCC ($InnoArguments + @($SetupScript))
 Compress-Archive -Path $Bundle -DestinationPath $Zip -CompressionLevel Optimal
 # Validate and run the actual final archive from a fresh Unicode directory.
 $SmokeArguments = @("$Project\tests\smoke_windows_package.py", $Zip, $Manifest.source,
@@ -209,9 +274,21 @@ if ($RealSmoke) {
     $SmokeArguments += @('--real-gui', "$Build\gui\Release\test_gui_real.exe", '--workspace', "$Stage\real-smoke")
 }
 Invoke-Checked python $SmokeArguments
+$SetupHash = (Get-FileHash -LiteralPath $Setup -Algorithm SHA256).Hash.ToLowerInvariant()
+$SetupValidation = [ordered]@{
+    schema = 1; source = $Identity.source; dirty = $Identity.dirty; application_version = $Version
+    setup_sha256 = $SetupHash; installer_lifecycle = $false; authenticode_requested = [bool]$SignToolCommand
+    manual_clean_windows_11 = 'unverified'
+}
+if ($TestInstaller) {
+    Invoke-Checked python @("$Project\tests\smoke_windows_installer.py", $Setup, $Zip, $ISCC,
+        "$Stage\installer-test", "$Build\Release\test_backend_probe.dll", "$Build\Release\test_backend_dependency.dll", $Identity.source)
+    $SetupValidation.installer_lifecycle = $true
+}
+$SetupValidation | ConvertTo-Json -Depth 8 | Set-Content ($Setup + '.validation.json') -Encoding utf8
 $WhisperArchive = Join-Path $Stage 'whisper-source.tar'
 Invoke-Checked git @('-C', $Whisper, 'archive', '--format=tar', "--output=$WhisperArchive", 'HEAD')
-$Inputs = [ordered]@{ downloads = @($Lock.downloads) + $Sources + @([ordered]@{
+$Inputs = [ordered]@{ downloads = @($Lock.downloads) + @($Inno.compiler, $Inno.source) + $Sources + @([ordered]@{
     name = 'whisper-source'; filename = 'whisper-source.tar'; revision = $Lock.whisper.revision
     url = $Lock.whisper.repository; sha256 = (Get-FileHash $WhisperArchive -Algorithm SHA256).Hash.ToLowerInvariant()
 }) }
@@ -224,6 +301,7 @@ Invoke-Checked python @("$Project\scripts\package_inputs.py", 'archive', $Inputs
     '--material', "$Project\packaging\source-inputs.json", '--material', "$Project\scripts\package_git_sources.py",
     '--material', "$Project\scripts\package_canonical_sources.py", '--material', "$Project\scripts\package_source.py", '--material', "$Project\scripts\package_svn_sources.py",
     '--material', "$Project\scripts\package_cargo_sources.py", '--material', "$Project\docs\build\dependency-source-materials.md",
+    '--material', "$Project\packaging\windows\transcribe.iss", '--material', "$Project\packaging\windows\inno-setup.json",
     '--material', $SdkSettings, '--material', "$Project\scripts\package_sdk_settings.py")
 $null = Get-SourceIdentity $IdentityFile
 $ZipHash = (Get-FileHash $Zip -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -231,15 +309,23 @@ $InputsHash = (Get-FileHash $InputsArchive -Algorithm SHA256).Hash.ToLowerInvari
 $Validation = Get-Content ($Zip + '.validation.json') -Raw | ConvertFrom-Json
 if ($Validation.zip_sha256 -ne $ZipHash) { throw 'ZIP changed after final smoke.' }
 $Validation | Add-Member -NotePropertyName build_inputs_sha256 -NotePropertyValue $InputsHash
+$Validation | Add-Member -NotePropertyName setup_sha256 -NotePropertyValue $SetupHash
 $Validation | ConvertTo-Json -Depth 8 | Set-Content ($Zip + '.validation.json') -Encoding utf8
-$Published = Join-Path $Destination $Name
-if (Test-Path $Published) { throw 'Refusing to replace an existing candidate.' }
-Move-Item -LiteralPath ($Zip + '.validation.json') -Destination $Destination
-Move-Item -LiteralPath $InputsArchive -Destination $Destination
-Move-Item -LiteralPath $Zip -Destination $Published
-if ((Get-FileHash $Published -Algorithm SHA256).Hash.ToLowerInvariant() -ne $ZipHash -or
-    (Get-FileHash (Join-Path $Destination (Split-Path $InputsArchive -Leaf)) -Algorithm SHA256).Hash.ToLowerInvariant() -ne $InputsHash) {
-    throw 'Artifact changed during staging.'
+$ZipManifest = $Zip + '.manifest.json'
+Copy-Item -LiteralPath "$Bundle\package-manifest.json" -Destination $ZipManifest
+$Artifacts = @($Zip, $Setup, $InputsArchive, $ZipManifest, ($Zip + '.validation.json'), ($Setup + '.validation.json'))
+foreach ($Artifact in $Artifacts) {
+    if (Test-Path -LiteralPath (Join-Path $Destination (Split-Path $Artifact -Leaf))) {
+        throw 'Refusing to replace an existing candidate.'
+    }
 }
-Write-Host "Package: $Published"
+foreach ($Artifact in $Artifacts) { Move-Item -LiteralPath $Artifact -Destination $Destination }
+foreach ($Check in @(@{ File = $Zip; Hash = $ZipHash }, @{ File = $Setup; Hash = $SetupHash },
+    @{ File = $InputsArchive; Hash = $InputsHash })) {
+    $Published = Join-Path $Destination (Split-Path $Check.File -Leaf)
+    if ((Get-FileHash -LiteralPath $Published -Algorithm SHA256).Hash.ToLowerInvariant() -ne $Check.Hash) {
+        throw "Artifact changed during staging: $Published"
+    }
+}
+Write-Host "Packages: $Destination\$Stem.zip and $Destination\$Stem-setup.exe"
 Write-Host "Build evidence and staged files: $Stage"

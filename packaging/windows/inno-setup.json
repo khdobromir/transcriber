@@ -1,0 +1,16 @@
+{
+  "compiler": {
+    "name": "inno-setup-compiler",
+    "version": "6.7.3",
+    "filename": "innosetup-6.7.3.exe",
+    "url": "https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe",
+    "sha256": "9c73c3bae7ed48d44112a0f48e66742c00090bdb5bef71d9d3c056c66e97b732"
+  },
+  "source": {
+    "name": "inno-setup-source",
+    "revision": "4adf37ed7f3fd2bd11c6836ba056e3de170fbabf",
+    "filename": "issrc-4adf37ed7f3f.tar.gz",
+    "url": "https://codeload.github.com/jrsoftware/issrc/tar.gz/4adf37ed7f3fd2bd11c6836ba056e3de170fbabf",
+    "sha256": "f93edece389be947bf211d686b426167fa0f9027a9d23fb8a658c7b31280767f"
+  }
+}

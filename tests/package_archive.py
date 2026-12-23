@@ -27,6 +27,10 @@ def extract_verified(archive, destination, expected_source):
             names.add(entry.filename)
         package.extractall(destination)
     root = destination / "Transcribe"
+    return root, verify_payload(root, expected_source)
+
+
+def verify_payload(root, expected_source):
     manifest = json.loads((root / "package-manifest.json").read_text(encoding="utf-8-sig"))
     if (manifest.get("version") != 1 or manifest.get("source") != expected_source
             or not re.fullmatch(r"[0-9a-f]{40}", expected_source)):
@@ -50,4 +54,4 @@ def extract_verified(archive, destination, expected_source):
         for runtime in ["msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"]:
             if not (root / directory / runtime).is_file():
                 raise ValueError("Missing app-local CRT: " + directory + '/' + runtime)
-    return root, manifest
+    return manifest

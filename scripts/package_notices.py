@@ -96,9 +96,18 @@ def main():
     parser.add_argument("source_lock", type=Path)
     parser.add_argument("cache", type=Path)
     parser.add_argument("destination", type=Path)
+    parser.add_argument("--windows-bin", type=Path, help="Also attribute the deployed Windows SDK software renderer")
     args = parser.parse_args()
     lock = json.loads(args.source_lock.read_text(encoding="utf-8"))
-    collect_qt_notices(lock["qt"]["downloads"], args.cache, args.destination)
+    records = lock["qt"]["downloads"]
+    if args.windows_bin:
+        sdk = lock["windows_sdk_dependencies"]
+        binary = args.windows_bin / "opengl32sw.dll"
+        if (sdk["qt"] != lock["qt"]["version"] or sdk["library"] != binary.name
+                or binary.is_symlink() or digest(binary) != sdk["binary_sha256"]):
+            raise ValueError("Deployed Windows Qt software renderer does not match pinned source materials")
+        records += sdk["downloads"]
+    collect_qt_notices(records, args.cache, args.destination)
 
 
 if __name__ == "__main__":

@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       real_smoke:
-        description: 'Run installed Linux/ZIP GUI with pinned public Russian speech and real Whisper'
+        description: 'Run installed Linux and Windows ZIP GUI with pinned public Russian speech and real Whisper'
         type: boolean
         default: false
 
@@ -323,7 +323,7 @@ jobs:
           retention-days: 14
 
   windows-package:
-    name: Windows x64 / Qt GUI and ZIP smoke
+    name: Windows x64 / Qt GUI, ZIP and installer smoke
     runs-on: windows-2022
     timeout-minutes: 45
     steps:
@@ -337,27 +337,22 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -m aqt install-qt windows desktop 6.8.3 win64_msvc2022_64 --modules qtimageformats --outputdir "$env:RUNNER_TEMP/Qt"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - name: Build and test both GUI development presets
+      - name: Build and test the Debug GUI preset
         run: |
           $QtRoot = "$env:RUNNER_TEMP/Qt/6.8.3/msvc2022_64"
           $env:PATH = "$QtRoot/bin;$env:PATH"
-          foreach ($Configuration in @('Debug', 'Release')) {
-            $Preset = "windows-gui-$($Configuration.ToLowerInvariant())"
-            cmake --preset $Preset "-DCMAKE_PREFIX_PATH=$QtRoot"
-            if ($LASTEXITCODE) { exit $LASTEXITCODE }
-            cmake --build --preset $Preset --parallel 4
-            if ($LASTEXITCODE) { exit $LASTEXITCODE }
-            # Test DLL lookup excludes PATH, just like the packaged GUI.
-            & "$QtRoot/bin/windeployqt.exe" "--$($Configuration.ToLowerInvariant())" --qmldir gui "out/build/$Preset/gui/$Configuration/test_qml.exe"
-            if ($LASTEXITCODE) { exit $LASTEXITCODE }
-            ctest --preset $Preset
-            if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          }
+          cmake --preset windows-gui-debug "-DCMAKE_PREFIX_PATH=$QtRoot"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build --preset windows-gui-debug --parallel 4
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & "$QtRoot/bin/windeployqt.exe" --debug --qmldir gui out/build/windows-gui-debug/gui/Debug/test_qml.exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ctest --preset windows-gui-debug
       - name: Build, test, deploy and smoke package
         run: |
           $RealSmoke = "${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.real_smoke) }}" -eq 'true'
-          ./scripts/package-windows.ps1 -QtRoot "$env:RUNNER_TEMP/Qt/6.8.3/msvc2022_64" -WorkDirectory "$env:RUNNER_TEMP/transcribe-package" -Destination "$env:RUNNER_TEMP/transcribe-artifacts" -Release -RealSmoke:$RealSmoke
-      - name: Retain tested ZIP, build inputs and validation
+          ./scripts/package-windows.ps1 -QtRoot "$env:RUNNER_TEMP/Qt/6.8.3/msvc2022_64" -WorkDirectory "$env:RUNNER_TEMP/transcribe-package" -Destination "$env:RUNNER_TEMP/transcribe-artifacts" -Release -RealSmoke:$RealSmoke -TestInstaller
+      - name: Retain tested ZIP, installer, build inputs and validation
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Transcribe-windows-x64
@@ -372,6 +367,7 @@ jobs:
           path: |
             out/build/windows-gui-*/Testing/Temporary/*.log
             ${{ runner.temp }}/transcribe-package/**/Testing/Temporary/*.log
+            ${{ runner.temp }}/transcribe-package/**/installer-test/*.log
             ${{ runner.temp }}/transcribe-package/**/real-smoke/prerequisites.json
             ${{ runner.temp }}/transcribe-package/**/real-smoke/result/validation.json
             ${{ runner.temp }}/transcribe-package/**/real-smoke/result/gui.png

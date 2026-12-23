@@ -97,6 +97,39 @@
       }
     ]
   },
+  "windows_sdk_dependencies": {
+    "qt": "6.8.3",
+    "library": "opengl32sw.dll",
+    "binary_sha256": "b04de4541863bc7d8879040a78889c4849c1b1da2784c4630f734c146c2998ce",
+    "upstream_qt_binary": {
+      "name": "qt-llvmpipe-distribution",
+      "filename": "opengl32sw-64-mesa_11_2_2-signed_sha256.7z",
+      "url": "https://download.qt.io/development_releases/prebuilt/llvmpipe/windows/opengl32sw-64-mesa_11_2_2-signed_sha256.7z",
+      "sha256": "c61f801c1760aa24b02c7a8354323cddf368b86f8f5c34b50b3b224f7d728afd"
+    },
+    "downloads": [
+      {
+        "name": "mesa-llvmpipe-source",
+        "revision": "11.2.2",
+        "filename": "mesa-11.2.2.tar.xz",
+        "url": "https://archive.mesa3d.org/older-versions/11.x/11.2.2/mesa-11.2.2.tar.xz",
+        "sha256": "40e148812388ec7c6d7b6657d5a16e2e8dabba8b97ddfceea5197947647bdfb4",
+        "required_notices": [
+          "docs/license.html"
+        ]
+      },
+      {
+        "name": "llvm-llvmpipe-source",
+        "revision": "3.6.2",
+        "filename": "llvm-3.6.2.src.tar.xz",
+        "url": "https://releases.llvm.org/3.6.2/llvm-3.6.2.src.tar.xz",
+        "sha256": "f60dc158bfda6822de167e87275848969f0558b3134892ff54fced87e4667b94",
+        "required_notices": [
+          "LICENSE.TXT"
+        ]
+      }
+    ]
+  },
   "standalone_dependencies": {
     "for_binary_sha256": [
       "58162f9bfdc27458ea47bfcb311cf47028f17d8154a8bf7d689861d46399230a",
